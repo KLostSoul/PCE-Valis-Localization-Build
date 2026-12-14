@@ -4,7 +4,7 @@
 
 ## 추출하기
 
-프로젝트 루트에서 실행합니다. 원본 추출만 할 때는 BIOS가 필요 없습니다. 기본 원본 경로는 [patch.py](../tools/patch.py)의 `ORIGINAL`에 지정되어 있습니다. 다른 원본은 `--original`로 IMG, 분할 BIN의 CUE 또는 CloneCD의 CCD를 지정합니다.
+프로젝트 루트에서 실행합니다. 원본 추출만 할 때는 BIOS가 필요 없습니다. [빌더와 같은 방식](../img/README.md)으로 `img`와 모든 하위 폴더에서 유효한 원본을 찾습니다. 여러 세트가 있으면 `--original`로 IMG, 분할 BIN의 CUE 또는 CloneCD의 CCD를 지정합니다.
 
 ```powershell
 python tools/extract.py

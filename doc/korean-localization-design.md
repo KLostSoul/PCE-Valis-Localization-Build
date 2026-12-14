@@ -18,11 +18,11 @@
 
 ## 원본에서 빌드하기
 
-아래 예시의 `img/Valis.cue`를 준비한 CUE 또는 CCD 파일명으로 바꾸세요. 아래 예시는 기본 산출물을 보존하기 위해 새 출력 폴더를 지정합니다.
+빌더는 `img`와 모든 하위 폴더에서 원본을 자동으로 찾습니다. 유효한 원본이 여러 세트이면 `--original`로 하나를 지정하세요. 아래 명령은 기본 산출물을 보존하기 위해 새 출력 폴더를 지정합니다.
 
 ```powershell
 python -m pip install Pillow
-python tools/build.py --original img/Valis.cue --output outputs/Valis-Korean-Edit01
+python tools/build.py --output outputs/Valis-Korean-Edit01
 ```
 
 생성된 `Valis-Korean-v1.0.0.bin`과 `Valis-Korean-v1.0.0.cue`를 같은 폴더에 두고 CUE를 엽니다. 함께 생성되는 `Valis-Korean-v1.0.0.xdelta`는 원본 전체에서 BIN을 복원하는 패치입니다. 출력 폴더를 생략하면 [outputs](../outputs/README.md) 바로 아래에 세 파일을 저장하며 재빌드 시 같은 이름의 세 파일을 교체합니다.
@@ -36,7 +36,7 @@ python tools/build.py --original img/Valis.cue --output outputs/Valis-Korean-Edi
 5. 원본의 Track 02 앞뒤를 복사하고 패치한 트랙을 사이에 넣어 하나의 BIN과 CUE를 만듭니다.
 6. Python의 비트 수에 맞는 `tools/xdelta/xdelta3-x64.exe` 또는 `tools/xdelta/xdelta3.exe`로 원본 전체와 한글판 BIN 사이의 차분을 생성합니다. 분할 원본은 CUE 순서대로 이어 붙여 사용합니다. 차분을 적용해 복원한 이미지의 크기와 SHA-256이 새 BIN과 일치하면 세 파일을 출력하고 임시 폴더를 정리합니다.
 
-단독 추출은 `python tools/extract.py --original img/Valis.cue`로 실행합니다. 매번 `temp` 아래에 새 작업 폴더를 만들고 종료 시 지우므로 같은 명령을 반복할 수 있습니다. `export`의 원본 자료는 남습니다. 섹터 부가 데이터와 조립용 중간 파일도 남기려면 `--output temp/extract-02`처럼 아직 없는 폴더를 지정합니다. 전체 빌드의 `--output`은 완성된 BIN·CUE·XDELTA를 둘 폴더입니다.
+단독 추출은 `python tools/extract.py`로 실행합니다. 매번 `temp` 아래에 새 작업 폴더를 만들고 종료 시 지우므로 같은 명령을 반복할 수 있습니다. `export`의 원본 자료는 남습니다. 섹터 부가 데이터와 조립용 중간 파일도 남기려면 `--output temp/extract-02`처럼 아직 없는 폴더를 지정합니다. 전체 빌드의 `--output`은 완성된 BIN·CUE·XDELTA를 둘 폴더입니다.
 
 ## 통합판의 변경 범위
 

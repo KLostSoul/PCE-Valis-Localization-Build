@@ -94,12 +94,17 @@ def main(stage="build"):
         "subtitles": "한글 SRT 16개를 인코딩하고 메모리에서 삽입을 검사합니다.",
     }
     parser = argparse.ArgumentParser(description=descriptions[stage])
-    parser.add_argument("--original", type=Path, default=disc.ORIGINAL)
+    parser.add_argument("--original", type=Path, help="원본 경로 (생략하면 img 아래에서 자동 검색)")
     parser.add_argument("--bios", type=Path,
                         help="HEX에 없는 추가 문자용 System Card 3.0 파일 (선택)")
     if stage == "build":
         parser.add_argument("--output", type=Path, help="BIN/CUE/XDELTA directory (default: outputs)")
     args = parser.parse_args()
+    if args.original is None:
+        try:
+            args.original = disc.find_original()
+        except ValueError as exc:
+            parser.error(str(exc))
     caption_font.SYSTEM_CARD_PATH = args.bios
     try:
         if args.bios is not None:

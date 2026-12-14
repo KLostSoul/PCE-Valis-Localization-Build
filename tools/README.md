@@ -8,7 +8,7 @@
 
 ## 최종판 만들기
 
-프로젝트 루트에서 Python 3.11 이상과 Pillow를 사용합니다. 타이틀 변환에는 `Image.get_flattened_data()`가 필요합니다. 검증에 사용한 Pillow 버전은 12.3.0입니다. 기본 원본 경로는 [patch.py](patch.py)의 `ORIGINAL`에 지정되어 있습니다.
+프로젝트 루트에서 Python 3.11 이상과 Pillow를 사용합니다. 타이틀 변환에는 `Image.get_flattened_data()`가 필요합니다. 검증에 사용한 Pillow 버전은 12.3.0입니다. [원본 검색 함수](patch.py)는 `img` 바로 아래와 모든 하위 폴더의 CUE·CCD를 읽어 디스크 배치와 Track 02 해시가 맞는 원본을 찾습니다. 같은 이미지 파일을 가리키는 CUE와 CCD는 한 세트로 셉니다. 유효한 원본이 여러 세트이면 `--original`로 하나를 지정하세요.
 
 ```powershell
 python tools/build.py

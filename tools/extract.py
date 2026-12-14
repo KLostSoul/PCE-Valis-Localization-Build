@@ -9,7 +9,6 @@ from struct import pack, unpack
 from tempfile import TemporaryDirectory
 
 ROOT = Path(__file__).resolve().parents[1]
-ORIGINAL = patch.ORIGINAL
 TRACK02_ISO_OUTPUT = ROOT / "export" / "valis-jp-original-track02-data.iso"
 BAT_OUTPUT = ROOT / "export" / "BAT"
 OPENING_BAT_OUTPUT = BAT_OUTPUT / "opening-and-title"
@@ -440,7 +439,7 @@ def load_track(output):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--original", type=Path, default=ORIGINAL)
+    parser.add_argument("--original", type=Path, help="원본 경로 (생략하면 img 아래에서 자동 검색)")
     parser.add_argument("--output", type=Path, help="Keep intermediate files in a new directory")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--bat-output", type=Path, nargs="?", const=BAT_OUTPUT,
@@ -454,6 +453,11 @@ def main():
     mode.add_argument("--logos-only", action="store_true",
                       help="Extract the original opening cards and title BATs and screen PNGs")
     args = parser.parse_args()
+    if args.original is None:
+        try:
+            args.original = patch.find_original()
+        except ValueError as exc:
+            parser.error(str(exc))
     if args.bat_output is not None:
         extract_scene_bats(args.original, args.bat_output)
     elif args.track23_tiles_only:

@@ -11,11 +11,11 @@ PC 엔진 CD-ROM²용 **몽환전사 바리스** 일본어 원본에서 한글�
 Windows 64비트 환경에서 Python 3.11 이상을 사용합니다. 현재 번역에 필요한 글꼴은 포함되어 있어 빌드할 때 BIOS를 준비할 필요가 없습니다.
 
 1. 소유한 일본어 원본 디스크 이미지를 [img](img/README.md)에 준비합니다. 단일 IMG와 CUE, 분할 BIN과 CUE, CloneCD의 CCD·IMG·SUB를 지원합니다.
-2. 저장소 최상위 폴더에서 PowerShell을 열고 아래 명령을 실행합니다. `--original` 뒤에는 실제 CUE 또는 CCD 경로를 지정합니다.
+2. 저장소 최상위 폴더에서 PowerShell을 열고 아래 명령을 실행합니다. 빌더가 `img` 바로 아래와 모든 하위 폴더를 검색합니다. 유효한 원본이 여러 세트이면 `--original`로 사용할 CUE 또는 CCD를 지정하세요.
 
 ```powershell
 python -m pip install Pillow==12.3.0
-python tools/build.py --original "img/Valis.cue"
+python tools/build.py
 ```
 
 빌더가 디스크 크기와 29개 트랙의 인덱스 배치, [일본어판 Track 02의 SHA-256](img/README.md)을 검사합니다. 원본 자료를 추출하고 한글 자막과 그래픽을 Track 02에 삽입한 뒤 차분 패치로 완성된 BIN을 복원할 수 있는지 확인합니다.

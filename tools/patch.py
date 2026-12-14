@@ -1,7 +1,7 @@
 """Extract, patch and reassemble Valis v1.0.0 from the Japanese source disc."""
 import struct
 import json
-from configparser import ConfigParser
+from configparser import ConfigParser, Error as ConfigError
 from hashlib import file_digest, sha256
 import subprocess
 from pathlib import Path
@@ -17,10 +17,7 @@ WORK = ROOT / "temp"
 OUTPUT = ROOT / "outputs"
 SOURCE = ROOT / "Import" / "asm"
 TOOLS = ROOT / "tools"
-ORIGINAL = (
-    ROOT / "img" / "Mugen Senshi Valis - The Legend of a Fantasm Soldier"
-    / "Mugen Senshi Valis - Legend of a Fantasm Soldier (Japan).img"
-)
+IMAGE_DIR = ROOT / "img"
 ORIGINAL_SHA256 = "90f4d6d4b654702de0782f1c2b307a809d1a09f67c05bd6002a1bc6ed2884d36"
 ORIGINAL_TRACK_SHA256 = "dd1b969cb95997630d7aecd9fd5e576b956cf00c072af4a9b0dd1635a0723fc5"
 RELEASE_INPUT_SHA256 = "29331b7ff4344d3de12eb4c9892e4159a2ded529d0dead169e8141978f787e02"
@@ -256,10 +253,43 @@ def publish_release(stage, output, expected):
         pending.rmdir()
 
 
+def find_original(directory=IMAGE_DIR):
+    """Select one valid disc by its ordered media files, not its filename."""
+    matches = {}
+    failures = []
+    # CUE and CCD carry the index data required for IMG and BIN inputs.
+    for path in sorted(directory.rglob("*")):
+        if path.suffix.lower() not in (".cue", ".ccd") or not path.is_file():
+            continue
+        try:
+            media, _ = original_disc(path)
+            key = tuple(part.resolve() for part, _ in media)
+            if key in matches:
+                continue
+            _read_track02(media)
+        except (OSError, ValueError, ConfigError, KeyError, IndexError, TypeError) as exc:
+            failures.append(f"{path}: {exc}")
+            continue
+        matches[key] = path
+    if not matches:
+        details = "".join(f"\n  {reason}" for reason in failures)
+        raise ValueError(f"{directory}에서 유효한 원본을 찾지 못했습니다. CUE 또는 CCD와 연결된 파일을 확인하세요.{details}")
+    if len(matches) > 1:
+        choices = "".join(f"\n  {path}" for path in matches.values())
+        raise ValueError(f"원본이 여러 개입니다. --original 옵션으로 하나를 지정하세요.{choices}")
+    selected = next(iter(matches.values()))
+    print(f"Original disc: {selected}")
+    return selected
+
+
 def extract_track02(original):
+    media, _ = original_disc(original)
+    return _read_track02(media)
+
+
+def _read_track02(media):
     size = (DATA_END - DATA_START) * RAW_SIZE
     offset = DATA_START * RAW_SIZE
-    media, _ = original_disc(original)
     for path, length in media:
         if offset < length:
             if offset + size > length:
