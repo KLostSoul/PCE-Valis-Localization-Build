@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "default": {
+    "x": null,
+    "y": 200
+  },
+  "tracks": {
+    "18": {
+      "cues": {}
+    },
+    "24": {
+      "cues": {}
+    },
+    "23": {
+      "timeline": [
+        {
+          "start_ms": 186966,
+          "position": {
+            "y": 200,
+            "line_step": 15
+          }
+        }
+      ],
+      "cues": {}
+    }
+  }
+}
