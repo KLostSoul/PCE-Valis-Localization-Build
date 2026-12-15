@@ -42,7 +42,10 @@ def resolve_lines(track, cue_number, lines, positions_path=None, *, advances=Non
         x = override.get("x", cue.get("x", defaults.get("x")))
         if x is None:
             x = (256 - width) // 2
-        y = override.get("y", cue.get("y", defaults["y"]) + index * defaults.get("line_step", 16))
+        step = override.get("line_step", cue.get("line_step", defaults.get("line_step", 16)))
+        if type(step) is not int:
+            raise ValueError(f"Track {track} cue {cue_number}: non-integer line_step")
+        y = override.get("y", cue.get("y", defaults["y"]) + index * step)
         if type(x) is not int or type(y) is not int:
             raise ValueError(f"Track {track} cue {cue_number}: non-integer coordinate")
         intersects_display = x < 256 and x + width > 0 and y < 240 and y + 16 > 0

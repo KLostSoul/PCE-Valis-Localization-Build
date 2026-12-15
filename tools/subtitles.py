@@ -364,12 +364,12 @@ def indexed_captions(track, data, cues):
                 raise ValueError(f"Track {track} cue {index+1} exceeds {sum(allocation)} cells")
             needed[-1] = min(16, needed[-1] + sum(allocation)-sum(needed))
             allocation = needed
-        layout = resolve_lines(track, index+1, lines, advances=None if is_school else widths,
+        layout = resolve_lines(track, index+1, lines, advances=widths,
                                start_ms=milliseconds(row[1].split(" --> ")[0]))
         for line_no, (line, pos, slots) in enumerate(zip(lines, layout, allocation, strict=True)):
             if not 1 <= slots <= 16:
                 raise ValueError(f"Track {track} cue {index+1} exceeds the per-line sprite limit")
-            width = 2+sum(widths[c] for c in line)
+            width = pos["width"]
             if width > 256:
                 raise ValueError(f"Track {track} cue {index+1} is too wide")
             if width > slots*16:
@@ -377,8 +377,7 @@ def indexed_captions(track, data, cues):
                 if any(ink[slots*64:]):
                     raise ValueError(f"Track {track} cue {index+1} exceeds {slots} cells")
             if is_school:
-                x = pos["x"] + (pos["width"]-width)//2 + 32
-                packet.extend(struct.pack("<BBHH", len(line), slots, x & 1023, pos["sat_y"]))
+                packet.extend(struct.pack("<BBHH", len(line), slots, pos["sat_x"], pos["sat_y"]))
             else:
                 if not 0 <= pos["x"]+32 <= 255:
                     raise ValueError(f"Track 25 cue {index+1} X does not fit the SAT packet")

@@ -277,6 +277,11 @@ def ending_credits(data, raw):
     if (len(rows) != 90 or not rows[0]["korean"].strip()
             or [r["entry"] for r in rows[1:]] != [str(i) for i in range(1,87)]+[""]*3):
         raise ValueError("Keep the Track 18 title and all 89 ending rows in CSV order")
+    for i, row in enumerate(rows):
+        expected = "18" if i == 0 else "23"
+        # The three appended copyright rows have no original track metadata.
+        if row["track"] != expected and not (i >= 87 and row["track"] == ""):
+            raise ValueError(f"Credit CSV data row {i+1}: expected Track {expected}, got {row['track']!r}")
     base = 1794*2048
     cursor = base+0x523f
     stop = base+0x5842
