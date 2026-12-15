@@ -7,7 +7,7 @@
 ## 준비 파일
 
 - Python 3.11 이상과 Pillow, [WLA-DX](../tools/wla_dx_v10.7/)의 Windows용 조립기와 링커를 사용합니다.
-- 일본어 원본은 단일 IMG와 CUE, 분할 BIN과 CUE, 또는 같은 이름의 CCD·IMG·SUB를 준비합니다. [디스크 판별 조건](original-cd-image-analysis.md)을 확인하세요.
+- 일본어 원본은 CUE와 연결된 단일 IMG·BIN 또는 분할 BIN을 준비합니다. CloneCD는 이름이 같은 CCD·IMG·SUB 세 파일을 사용합니다. [디스크 판별 조건](original-cd-image-analysis.md)을 확인하세요.
 - [편집 소스](../Import/README.md)에는 ASM·INC, 한글 SRT 16개, PNG 8장, 크레딧 CSV, 글꼴과 설정이 들어 있습니다.
 
 ### 빌드용 글꼴
@@ -18,7 +18,7 @@
 
 ## 원본에서 빌드하기
 
-빌더는 `img`와 모든 하위 폴더에서 원본을 자동으로 찾습니다. 유효한 원본이 여러 세트이면 `--original`로 하나를 지정하세요. 아래 명령은 기본 산출물을 보존하기 위해 새 출력 폴더를 지정합니다.
+빌더는 `img` 바로 아래부터 깊이 제한 없이 모든 하위 폴더의 CUE·CCD를 검사합니다. 같은 미디어 파일을 같은 순서로 참조하는 유효한 후보는 한 세트로 셉니다. 유효한 원본이 여러 세트이면 `--original`로 하나를 지정하세요. 아래 명령은 기본 산출물을 보존하기 위해 새 출력 폴더를 지정합니다.
 
 ```powershell
 python -m pip install Pillow
@@ -29,14 +29,14 @@ python tools/build.py --output outputs/Valis-Korean-Edit01
 
 ## 처리 순서
 
-1. [extract.py](../tools/extract.py)가 디스크 배치와 Track 02를 확인하고 [원본 자료](../export/README.md)를 추출합니다. 기존 추출물과 내용이 다르면 중단합니다.
+1. [extract.py](../tools/extract.py)가 디스크 배치와 Track 02를 확인하고 [원본 자료](../export/README.md)를 추출합니다. 기존 추출 파일과 바이트가 다르면 중단합니다. 화면 PNG는 크기와 픽셀을 비교합니다.
 2. 추출한 ISO와 프로그램, 그래픽, 섹터 부가 데이터로 원본 Track 02를 재구성해 해시를 대조합니다.
 3. [patch.py](../tools/patch.py)가 [ASM 섹션](korean-source-structure-map.md)을 조립하고 원본에 삽입합니다. 이 단계의 예약 공간에는 아직 자막과 그래픽을 채워야 합니다.
 4. [build.py](../tools/build.py)가 [그래픽과 크레딧](korean-graphics.md), [자막](korean-subtitle-timing.md)을 넣고 변경된 Mode 1 섹터의 EDC·ECC를 계산합니다.
 5. 원본의 Track 02 앞뒤를 복사하고 패치한 트랙을 사이에 넣어 하나의 BIN과 CUE를 만듭니다.
 6. Python의 비트 수에 맞는 `tools/xdelta/xdelta3-x64.exe` 또는 `tools/xdelta/xdelta3.exe`로 원본 전체와 한글판 BIN 사이의 차분을 생성합니다. 분할 원본은 CUE 순서대로 이어 붙여 사용합니다. 차분을 적용해 복원한 이미지의 크기와 SHA-256이 새 BIN과 일치하면 세 파일을 출력하고 임시 폴더를 정리합니다.
 
-단독 추출은 `python tools/extract.py`로 실행합니다. 매번 `temp` 아래에 새 작업 폴더를 만들고 종료 시 지우므로 같은 명령을 반복할 수 있습니다. `export`의 원본 자료는 남습니다. 섹터 부가 데이터와 조립용 중간 파일도 남기려면 `--output temp/extract-02`처럼 아직 없는 폴더를 지정합니다. 전체 빌드의 `--output`은 완성된 BIN·CUE·XDELTA를 둘 폴더입니다.
+단독 추출은 `python tools/extract.py`로 실행합니다. 매번 `temp` 아래에 새 작업 폴더를 만들고 종료 시 지우므로 같은 명령을 반복할 수 있습니다. `export`의 원본 자료는 남습니다. 섹터 부가 데이터(`track02-sector-framing.bin`), 오프닝 타일 두 묶음과 추출 명세(`extraction.json`)를 보존하려면 `--output temp/extract-02`처럼 아직 없는 폴더를 지정합니다. 단독 추출에서는 ASM을 조립하지 않습니다. 전체 빌드의 `--output`은 완성된 BIN·CUE·XDELTA를 둘 폴더입니다. 기본 `outputs` 외의 경로를 지정할 때는 아직 존재하지 않는 폴더를 사용하세요.
 
 ## 통합판의 변경 범위
 
