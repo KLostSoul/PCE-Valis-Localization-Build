@@ -27,4 +27,4 @@
 python tools/build.py --original img/Valis.cue --output outputs/Valis-Korean-Edit01
 ```
 
-출력 폴더에 `Valis-Korean-v1.0.0.bin`, `Valis-Korean-v1.0.0.cue`, `Valis-Korean-v1.0.0.xdelta`가 생성됩니다. [산출물 안내](../outputs/README.md)에서 실행 및 차분 적용 방법을 확인하세요. 빌드 환경과 트랙별 편집 제약은 [빌드 가이드](../tools/README.md)를 참고하세요.
+출력 폴더에 `Valis-Korean-v1.0.1.bin`, `Valis-Korean-v1.0.1.cue`, `Valis-Korean-v1.0.1.xdelta`가 생성됩니다. [산출물 안내](../outputs/README.md)에서 실행 및 차분 적용 방법을 확인하세요. 빌드 환경과 트랙별 편집 제약은 [빌드 가이드](../tools/README.md)를 참고하세요.

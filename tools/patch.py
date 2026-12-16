@@ -1,4 +1,4 @@
-"""Extract, patch and reassemble Valis v1.0.0 from the Japanese source disc."""
+"""Extract, patch and reassemble Valis v1.0.1 from the Japanese source disc."""
 import struct
 import json
 from configparser import ConfigParser, Error as ConfigError
@@ -12,7 +12,7 @@ import sys
 from uuid import uuid4
 
 ROOT = Path(__file__).resolve().parents[1]
-NAME = "Valis-Korean-v1.0.0"
+NAME = "Valis-Korean-v1.0.1"
 WORK = ROOT / "temp"
 OUTPUT = ROOT / "outputs"
 SOURCE = ROOT / "Import" / "asm"
@@ -20,10 +20,10 @@ TOOLS = ROOT / "tools"
 IMAGE_DIR = ROOT / "img"
 ORIGINAL_SHA256 = "90f4d6d4b654702de0782f1c2b307a809d1a09f67c05bd6002a1bc6ed2884d36"
 ORIGINAL_TRACK_SHA256 = "dd1b969cb95997630d7aecd9fd5e576b956cf00c072af4a9b0dd1635a0723fc5"
-RELEASE_INPUT_SHA256 = "29331b7ff4344d3de12eb4c9892e4159a2ded529d0dead169e8141978f787e02"
-TRACK_SHA256 = "b3ce850e9c1013e836051975a48550f0188eaa4c7ef1a952c03634e59524e671"
+RELEASE_INPUT_SHA256 = "8e92510d428a0f53062631735c928b614e25631090777719c1d867033d743bd1"
+TRACK_SHA256 = "242caf6b9c6620d3a7ecd7319327c995c2bd258a2c0dc444a86c130a5626b6df"
 LAYOUT_SHA256 = "baa44c39dfa4ff161b4c21027358673cce552b75a99eaf9ef17035448bb0fade"
-RELEASE_SHA256 = "f54236108e406b747297d66c76c98762dff17655481ae5bc6e5013771e70968e"
+RELEASE_SHA256 = "a7c7bf6e80d316ee1169303294d799443229837c100fd78d355dd49918cff5bd"
 RAW_SIZE = 2352
 SIZE = 547199856
 DATA_START, DATA_END = 3590, 16544
@@ -429,8 +429,8 @@ def assemble_disc(media, track, output):
     result = digest.hexdigest()
     if original_digest.hexdigest() == ORIGINAL_SHA256 and sha256(track).hexdigest() == TRACK_SHA256:
         if result != RELEASE_SHA256:
-            raise ValueError(f"v1.0.0 BIN SHA-256 mismatch: {result}")
-        print("Verified v1.0.0 BIN SHA-256")
+            raise ValueError(f"v1.0.1 BIN SHA-256 mismatch: {result}")
+        print("Verified v1.0.1 BIN SHA-256")
     return result
 
 

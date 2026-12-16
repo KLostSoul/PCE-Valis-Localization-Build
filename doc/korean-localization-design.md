@@ -25,7 +25,7 @@ python -m pip install Pillow
 python tools/build.py --output outputs/Valis-Korean-Edit01
 ```
 
-생성된 `Valis-Korean-v1.0.0.bin`과 `Valis-Korean-v1.0.0.cue`를 같은 폴더에 두고 CUE를 엽니다. 함께 생성되는 `Valis-Korean-v1.0.0.xdelta`는 원본 전체에서 BIN을 복원하는 패치입니다. 출력 폴더를 생략하면 [outputs](../outputs/README.md) 바로 아래에 세 파일을 저장하며 재빌드 시 같은 이름의 세 파일을 교체합니다.
+생성된 `Valis-Korean-v1.0.1.bin`과 `Valis-Korean-v1.0.1.cue`를 같은 폴더에 두고 CUE를 엽니다. 함께 생성되는 `Valis-Korean-v1.0.1.xdelta`는 원본 전체에서 BIN을 복원하는 패치입니다. 출력 폴더를 생략하면 [outputs](../outputs/README.md) 바로 아래에 세 파일을 저장하며 재빌드 시 같은 이름의 세 파일을 교체합니다.
 
 ## 처리 순서
 
@@ -40,36 +40,38 @@ python tools/build.py --output outputs/Valis-Korean-Edit01
 
 ## 통합판의 변경 범위
 
-기준 일본어 IMG와 통합판을 2,352바이트씩 대조하면 Track 02의 12,954개 섹터 중 296개가 다릅니다. 섹터 헤더와 EDC·ECC를 포함한 RAW 기준입니다. Track 02 앞뒤의 오디오 데이터는 기준 원본과 일치합니다.
+기준 일본어 IMG와 통합판을 2,352바이트씩 대조하면 Track 02의 12,954개 섹터 중 297개가 다릅니다. 섹터 헤더와 EDC·ECC를 포함한 RAW 기준입니다. Track 02 앞뒤의 오디오 데이터는 기준 원본과 일치합니다.
 
 | 구간 | 트랙 또는 모듈 순서 | 각 구간에서 바뀐 섹터 수 |
 |---|---|---|
 | 오프닝 | 18 · 24 | 22 · 23 |
 | 중간 이벤트 | 25 · 19 · 20 · 21 · 26 · 27 · 22 | 23 · 22 · 18 · 18 · 15 · 15 · 27 |
 | 엔딩 | 23 | 43 |
-| 전투 프로그램 | 100 · 101 · 102 · 103 · 104 · 105 · 106 · 107 | 6 · 7 · 7 · 7 · 7 · 3 · 3 · 7 |
+| 전투 프로그램 | 100 · 101 · 102 · 103 · 104 · 105 · 106 · 107 | 6 · 7 · 7 · 7 · 7 · 3 · 4 · 7 |
 | 보스 자막 | 10 · 11 · 12 · 13 · 14 · 15 | 2 · 3 · 3 · 2 · 1 · 2 |
 | 그 밖의 영역 | Track 02 상대 섹터 3~5, 7~8, 282~285, 2946 | 총 10 |
 
 이벤트와 전투 프로그램은 [모듈별 시작 섹터](korean-source-structure-map.md#모듈별-시작-섹터)부터 128섹터씩, 보스 자막은 [대화별 할당 영역](korean-boss-dialogue.md#최종판의-패킷-배치)을 비교했습니다. 자막·글꼴·그림을 편집하면 변경 섹터 수와 결과 해시가 달라질 수 있습니다.
 
-## v1.0.0 결과 확인
+## v1.0.1 결과 확인
 
 | 비교 대상 | SHA-256 |
 |---|---|
-| 패치한 Track 02의 RAW 섹터 전체 | `b3ce850e9c1013e836051975a48550f0188eaa4c7ef1a952c03634e59524e671` |
-| 기준 원본으로 생성한 전체 BIN | `f54236108e406b747297d66c76c98762dff17655481ae5bc6e5013771e70968e` |
+| 패치한 Track 02의 RAW 섹터 전체 | `242caf6b9c6620d3a7ecd7319327c995c2bd258a2c0dc444a86c130a5626b6df` |
+| 기준 원본으로 생성한 전체 BIN | `a7c7bf6e80d316ee1169303294d799443229837c100fd78d355dd49918cff5bd` |
 
 ```powershell
-Get-FileHash -Algorithm SHA256 outputs/Valis-Korean-Edit01/Valis-Korean-v1.0.0.bin
+Get-FileHash -Algorithm SHA256 outputs/Valis-Korean-Edit01/Valis-Korean-v1.0.1.bin
 ```
 
 위 값은 [기준 일본어 IMG](original-cd-image-analysis.md)에서 일반 진행용 통합판을 생성한 결과입니다. 전체 BIN은 547,199,856바이트입니다. 첫 섹터를 0으로 셀 때 Track 02의 범위는 섹터 번호 3,590~16,543입니다. 섹터마다 헤더와 오류 정정 데이터를 포함해 2,352바이트씩 읽습니다.
 
 ```powershell
-python -c "import hashlib,sys; f=open(sys.argv[1],'rb'); f.seek(3590*2352); print(hashlib.sha256(f.read((16544-3590)*2352)).hexdigest())" outputs/Valis-Korean-Edit01/Valis-Korean-v1.0.0.bin
+python -c "import hashlib,sys; f=open(sys.argv[1],'rb'); f.seek(3590*2352); print(hashlib.sha256(f.read((16544-3590)*2352)).hexdigest())" outputs/Valis-Korean-Edit01/Valis-Korean-v1.0.1.bin
 ```
 
-빌더는 원본 Track 02를 추출할 때와 BIN에 넣기 직전에 검사합니다. 조립 결과와 편집 입력의 해시가 `RELEASE_INPUT_SHA256`과 일치하면 패치한 Track 02를 위 표의 기준값과 대조합니다. 기준 일본어 이미지와 패치한 Track 02가 모두 일치하면 전체 BIN도 위 표와 대조합니다. 기준값과 다른 결과가 나오면 출력 폴더에 게시하기 전에 중단합니다.
+위 표는 [보스방 자동 스크롤 보정](korean-source-structure-map.md#보스방-자동-스크롤-종료)을 포함한 통합판의 실측값입니다. 기본 빌드에서는 위 명령의 경로를 `outputs/Valis-Korean-v1.0.1.bin`으로 지정합니다.
+
+빌더는 원본 Track 02를 추출할 때와 BIN에 넣기 직전에 검사합니다. 조립 결과와 편집 입력이 [v1.0.1 기준값](../tools/patch.py)의 `RELEASE_INPUT_SHA256`과 일치하면 패치한 Track 02의 SHA-256을 검사합니다. 원본 전체와 패치한 Track 02가 모두 기준값과 일치하면 전체 BIN도 위 표와 대조합니다.
 
 오디오 영역이 다른 덤프는 원본 Track 02와 트랙 배치가 같아도 전체 BIN의 해시가 달라질 수 있습니다. 이 경우에도 생성한 BIN을 다시 읽어 기록 중 계산한 해시와 비교합니다. 번역이나 코드를 수정한 경우에도 이 검사는 실행됩니다.

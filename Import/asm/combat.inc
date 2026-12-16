@@ -35,6 +35,16 @@
     lda MapXHi
 .endm
 
+; 내부 스테이지 8·11·13 (M104·M106·M107)의 $BA7C~$BA82.
+; 표시 X($3A40/$3A41)는 $0000으로 정렬해도 맵 X는 $07FF에서 시작한다.
+; ASL의 캐리를 보존해 원본 $BA83의 ROL A로 넘긴다. 타일 안의 X가 $0F이면
+; 원본 $BA8E/$BA91이 자동 가로 이동량 $2827/$2828을 지운다.
+.macro ReadAutoScrollStopMapX
+    lda MapXLo
+    asl a
+    lda MapXHi
+.endm
+
 ; 모듈 내 바이트 위치와 삽입 방식은 tools/README.md 참조
 
 ; ===== Module 100 / sector 11522 =====
@@ -2421,6 +2431,13 @@ M104_07912:
 .ends
 
 .bank 112 slot 0
+.org $1A7C
+.section "M104_007A7C_0007" force
+M104_AutoScrollStopMapX:
+    ReadAutoScrollStopMapX
+.ends
+
+.bank 112 slot 0
 .org $1BF7
 .section "M104_007BF7_02BD" force
 M104_07BF7_BossEvent:
@@ -2972,6 +2989,13 @@ M106_02F8C_LeftLimitMapX:
 .ends
 
 .bank 121 slot 0
+.org $1A7C
+.section "M106_007A7C_0007" force
+M106_AutoScrollStopMapX:
+    ReadAutoScrollStopMapX
+.ends
+
+.bank 121 slot 0
 .org $13A1
 .section "M106_02D3A1_0002" force
 M106_2D3A1:
@@ -3041,6 +3065,13 @@ M107_0784E:
 .section "M107_007912_0003" force
 M107_07912:
     jsr $BC1D
+.ends
+
+.bank 124 slot 0
+.org $1A7C
+.section "M107_007A7C_0007" force
+M107_AutoScrollStopMapX:
+    ReadAutoScrollStopMapX
 .ends
 
 .bank 124 slot 0

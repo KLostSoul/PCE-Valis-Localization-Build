@@ -1,4 +1,4 @@
-"""Extract the original Valis disc inputs into the v1.0.0 work directory."""
+"""Extract the original Valis disc inputs into the v1.0.1 work directory."""
 import argparse
 from hashlib import sha256
 from io import BytesIO
