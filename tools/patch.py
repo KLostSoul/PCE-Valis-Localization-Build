@@ -1,4 +1,4 @@
-"""Extract, patch and reassemble Valis v1.0.1 from the Japanese source disc."""
+"""Extract, patch and reassemble Valis v1.0.2 from the Japanese source disc."""
 import struct
 import json
 from configparser import ConfigParser, Error as ConfigError
@@ -12,7 +12,7 @@ import sys
 from uuid import uuid4
 
 ROOT = Path(__file__).resolve().parents[1]
-NAME = "Valis-Korean-v1.0.1"
+NAME = "Valis-Korean-v1.0.2"
 WORK = ROOT / "temp"
 OUTPUT = ROOT / "outputs"
 SOURCE = ROOT / "Import" / "asm"
@@ -431,8 +431,8 @@ def assemble_disc(media, track, output):
     result = digest.hexdigest()
     if original_digest.hexdigest() == ORIGINAL_SHA256 and sha256(track).hexdigest() == TRACK_SHA256:
         if result != RELEASE_SHA256:
-            raise ValueError(f"v1.0.1 BIN SHA-256 mismatch: {result}")
-        print("Verified v1.0.1 BIN SHA-256")
+            raise ValueError(f"v1.0.2 BIN SHA-256 mismatch: {result}")
+        print("Verified v1.0.2 BIN SHA-256")
     return result
 
 

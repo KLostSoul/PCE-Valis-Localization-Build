@@ -2,11 +2,13 @@
 
 ![몽환전사 바리스 한글판 타이틀](images/title.PNG)
 
-PC 엔진 CD-ROM²용 **몽환전사 바리스** 일본어 원본에서 한글판 **v1.0.1**을 만드는 프로젝트입니다. 오프닝, 보스 대화, 중간 이벤트, 엔딩에 한글 자막을 표시하고 타이틀과 크레딧을 한글로 바꿉니다. 원본 전투 진행과 음성·음악은 유지합니다.
+PC 엔진 CD-ROM²용 **몽환전사 바리스** 일본어 원본에서 한글판 **v1.0.2**를 만드는 프로젝트입니다. 오프닝, 보스 대화, 중간 이벤트, 엔딩에 한글 자막을 표시하고 타이틀과 크레딧을 한글로 바꿉니다. 원본 전투 진행과 음성·음악은 유지합니다.
 
 **한글화** 로솔 · 자외선
 
-[v1.0.1](doc/korean-source-structure-map.md#보스방-자동-스크롤-종료) 내부 스테이지 8·11·13 무한 낙하 버그 수정 · [화면 좌우 경계의 세로줄 수정](doc/korean-source-structure-map.md#좌우-경계의-표시-보정)
+[v1.0.2](doc/korean-source-structure-map.md#좌우-경계의-표시-보정) 시작점으로 돌아올 때 왼쪽에, 오른쪽으로 이동할 때 오른쪽에 나타나던 세로줄 수정
+
+[v1.0.1](doc/korean-source-structure-map.md#보스방-자동-스크롤-종료) 내부 스테이지 8·11·13 무한 낙하 버그 수정
 
 ## 빌드하기
 
@@ -24,7 +26,7 @@ python tools/build.py
 
 ## 실행과 결과 확인
 
-[outputs](outputs/README.md)에 생성된 `Valis-Korean-v1.0.1.bin`과 `Valis-Korean-v1.0.1.cue`를 같은 폴더에 두고 에뮬레이터에서 CUE를 엽니다. `Valis-Korean-v1.0.1.xdelta`는 빌드에 사용한 원본 전체 디스크에 적용하는 차분 파일입니다.
+[outputs](outputs/README.md)에 생성된 `Valis-Korean-v1.0.2.bin`과 `Valis-Korean-v1.0.2.cue`를 같은 폴더에 두고 에뮬레이터에서 CUE를 엽니다. `Valis-Korean-v1.0.2.xdelta`는 빌드에 사용한 원본 전체 디스크에 적용하는 차분 파일입니다.
 
 원본 디스크 이미지, 추출물, 완성된 게임 이미지는 저장소에 포함하지 않습니다.
 

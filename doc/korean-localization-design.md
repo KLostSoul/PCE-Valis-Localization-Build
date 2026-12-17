@@ -25,7 +25,7 @@ python -m pip install Pillow
 python tools/build.py --output outputs/Valis-Korean-Edit01
 ```
 
-생성된 `Valis-Korean-v1.0.1.bin`과 `Valis-Korean-v1.0.1.cue`를 같은 폴더에 두고 CUE를 엽니다. 함께 생성되는 `Valis-Korean-v1.0.1.xdelta`는 원본 전체에서 BIN을 복원하는 패치입니다. 출력 폴더를 생략하면 [outputs](../outputs/README.md) 바로 아래에 세 파일을 저장하며 재빌드 시 같은 이름의 세 파일을 교체합니다.
+생성된 `Valis-Korean-v1.0.2.bin`과 `Valis-Korean-v1.0.2.cue`를 같은 폴더에 두고 CUE를 엽니다. 함께 생성되는 `Valis-Korean-v1.0.2.xdelta`는 원본 전체에서 BIN을 복원하는 패치입니다. 출력 폴더를 생략하면 [outputs](../outputs/README.md) 바로 아래에 세 파일을 저장하며 재빌드 시 같은 이름의 세 파일을 교체합니다.
 
 ## 처리 순서
 
@@ -53,7 +53,7 @@ python tools/build.py --output outputs/Valis-Korean-Edit01
 
 이벤트와 전투 프로그램은 [모듈별 시작 섹터](korean-source-structure-map.md#모듈별-시작-섹터)부터 128섹터씩, 보스 자막은 [대화별 할당 영역](korean-boss-dialogue.md#최종판의-패킷-배치)을 비교했습니다. 자막·글꼴·그림을 편집하면 변경 섹터 수와 결과 해시가 달라질 수 있습니다.
 
-## v1.0.1 결과 확인
+## v1.0.2 결과 확인
 
 | 비교 대상 | SHA-256 |
 |---|---|
@@ -61,17 +61,17 @@ python tools/build.py --output outputs/Valis-Korean-Edit01
 | 기준 원본으로 생성한 전체 BIN | `be5578abecaa1ab24dfe1c223d721e7904d04a79520a41699fe92da4f12b4377` |
 
 ```powershell
-Get-FileHash -Algorithm SHA256 outputs/Valis-Korean-Edit01/Valis-Korean-v1.0.1.bin
+Get-FileHash -Algorithm SHA256 outputs/Valis-Korean-v1.0.2.bin
 ```
 
 위 값은 [기준 일본어 IMG](original-cd-image-analysis.md)에서 일반 진행용 통합판을 생성한 결과입니다. 전체 BIN은 547,199,856바이트입니다. 첫 섹터를 0으로 셀 때 Track 02의 범위는 섹터 번호 3,590~16,543입니다. 섹터마다 헤더와 오류 정정 데이터를 포함해 2,352바이트씩 읽습니다.
 
 ```powershell
-python -c "import hashlib,sys; f=open(sys.argv[1],'rb'); f.seek(3590*2352); print(hashlib.sha256(f.read((16544-3590)*2352)).hexdigest())" outputs/Valis-Korean-Edit01/Valis-Korean-v1.0.1.bin
+python -c "import hashlib,sys; f=open(sys.argv[1],'rb'); f.seek(3590*2352); print(hashlib.sha256(f.read((16544-3590)*2352)).hexdigest())" outputs/Valis-Korean-v1.0.2.bin
 ```
 
-위 표는 [좌우 경계의 표시 보정](korean-source-structure-map.md#좌우-경계의-표시-보정)과 [보스방 자동 스크롤 보정](korean-source-structure-map.md#보스방-자동-스크롤-종료)을 포함한 통합판의 실측값입니다. 기본 빌드에서는 위 명령의 경로를 `outputs/Valis-Korean-v1.0.1.bin`으로 지정합니다.
+위 표는 [좌우 경계의 표시 보정](korean-source-structure-map.md#좌우-경계의-표시-보정)과 [보스방 자동 스크롤 보정](korean-source-structure-map.md#보스방-자동-스크롤-종료)을 포함한 통합판의 실측값입니다.
 
-빌더는 원본 Track 02를 추출할 때와 BIN에 넣기 직전에 검사합니다. 조립 결과와 편집 입력이 [v1.0.1 기준값](../tools/patch.py)의 `RELEASE_INPUT_SHA256`과 일치하면 패치한 Track 02의 SHA-256을 검사합니다. 원본 전체와 패치한 Track 02가 모두 기준값과 일치하면 전체 BIN도 위 표와 대조합니다.
+빌더는 원본 Track 02를 추출할 때와 BIN에 넣기 직전에 검사합니다. 조립 결과와 편집 입력이 [v1.0.2 기준값](../tools/patch.py)의 `RELEASE_INPUT_SHA256`과 일치하면 패치한 Track 02의 SHA-256을 검사합니다. 원본 전체와 패치한 Track 02가 모두 기준값과 일치하면 전체 BIN도 위 표와 대조합니다.
 
 오디오 영역이 다른 덤프는 원본 Track 02와 트랙 배치가 같아도 전체 BIN의 해시가 달라질 수 있습니다. 이 경우에도 생성한 BIN을 다시 읽어 기록 중 계산한 해시와 비교합니다. 번역이나 코드를 수정한 경우에도 이 검사는 실행됩니다.

@@ -1,4 +1,4 @@
-"""Encode the seven opening cards and the title into the v1.0.1 data track."""
+"""Encode the seven opening cards and the title into the v1.0.2 data track."""
 from struct import pack, unpack, unpack_from
 from PIL import Image
 from caption_font import font_table, glyphs

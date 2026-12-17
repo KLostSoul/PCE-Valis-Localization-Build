@@ -21,7 +21,7 @@ def sources(stage):
     expected_names.update(f"{i:02d}-credits.png" for i in range(1, 7))
     expected_names.update(("00-riot-logo.png", "title-logo-ko-subtitle-refined.png"))
     if set(baseline) != expected_names:
-        raise ValueError("Incorrect v1.0.1 source inventory")
+        raise ValueError("Incorrect v1.0.2 source inventory")
     changes = {}
     for name, expected in baseline.items():
         kind = "graphics" if name.endswith(".png") else "subtitles"
@@ -79,10 +79,10 @@ def apply_sources(native, track, changes, work):
     if reference:
         actual = sha256(track).hexdigest()
         if actual != disc.TRACK_SHA256:
-            raise ValueError(f"v1.0.1 Track 02 SHA-256 mismatch: {actual}")
-        print("Verified v1.0.1 Track 02 SHA-256")
+            raise ValueError(f"v1.0.2 Track 02 SHA-256 mismatch: {actual}")
+        print("Verified v1.0.2 Track 02 SHA-256")
     else:
-        print("Assembled template or assets differ from v1.0.1, skipping reference hash check")
+        print("Assembled template or assets differ from v1.0.2, skipping reference hash check")
     print(f"Generated assets in {count} data sectors")
     return count
 

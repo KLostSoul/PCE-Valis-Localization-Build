@@ -1,4 +1,4 @@
-"""Encode Korean SRT files directly at the verified v1.0.1 data locations."""
+"""Encode Korean SRT files directly at the verified v1.0.2 data locations."""
 from hashlib import sha256
 import re
 import struct
