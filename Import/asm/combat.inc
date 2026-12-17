@@ -28,11 +28,109 @@
     lda MapXHi
 .endm
 
-; 하위 바이트는 제로 페이지 $4E에 저장하고 상위 바이트는 A에 남긴다.
+; 좌우 한계에서 원래 맵 이동량(목표 - 맵 X)을 구하고 나머지만 플레이어에게 준다.
+; 오른쪽 목표 $0080, 왼쪽 목표 $07FF. 두 경로를 공유해 같은 뱅크에 표시 보정 공간을 확보한다.
 .macro ReadLimitMapX
-    lda MapXLo
-    sta.b $4E
+    ; 우측 한계에서 ZP $48/$49가 $8C00 이상이면 복귀한다. 하위 바이트는 비교하지 않는다.
+    lda.b $49
+    cmp #$8C
+    bcc +
+    rts
++:
+    lda #$80
+    ldy #$00
+    ; $6EE1 공통 진입점. A/Y는 목표 하위/상위 바이트다. PLA는 SEC의 캐리를 유지한다.
+    pha
     lda MapXHi
+    and #$07
+    sta.b $4F
+    sec
+    pla
+    sbc MapXLo
+    sta.b $4E
+    tya
+    sbc.b $4F
+    sta.b $4F
+    sec
+    lda.b $48
+    sbc.b $4E
+    sta $2801
+    lda.b $49
+    sbc.b $4F
+    sta $2802
+    lda.b $4E
+    sta.b $48
+    lda.b $4F
+    sta.b $49
+    jmp $6FCA
+.endm
+
+; $5362가 이전 버퍼를 BXR에 쓴 뒤 $5376에서 다음 표시값을 준비한다.
+; 9.7 고정소수점 X의 비트 7을 캐리로 넘긴다. $3A40/$3A41과 맵 X는 변경하지 않는다.
+.macro QueueDisplayX
+    lda $3A40
+    sta $3E4F
+    asl a
+    lda $3A41
+    jmp $6F93
+.endm
+
+.macro LeftLimitAndEdge
+    lda #$FF
+    ldy #$07
+    jmp $6EE1
+    ; $6F93은 QueueDisplayX에서 진입한다. ROL 후 A = (X >> 7) & $FF.
+    ; $FF는 왼쪽 한 픽셀, $01은 오른쪽 한 픽셀이다. 나머지는 그대로 표시한다.
+    sta $3E50
+    rol a
+    cmp #$FF
+    beq +
+    cmp #$01
+    bne ++
++:
+    ; 오른쪽 열은 $3A53 >> 4, 왼쪽은 그보다 한 열 전이다. $4A43이 X를 4비트로 제한한다.
+    lda $3A53
+    lsr a
+    lsr a
+    lsr a
+    lsr a
+    tax
+    lda $3E50
+    and #$01
+    beq +
+    dex
++:
+    sec
+    lda $3A55
+    sbc #$07
+    lsr a
+    lsr a
+    lsr a
+    lsr a
+    tay
+    jmp $6F0F
+++:
+    rts
+.endm
+
+; $4A43은 MPR6을 복원하지만 $49를 사용하므로 IRQ 진입 전 값을 보존한다.
+.macro ClampMissingPage
+    lda.b $49
+    pha
+    jsr $4A43
+    plx
+    stx.b $49
+    cmp #$00
+    bne +
+    ; $6F0F 경로에서 인접 맵이 없을 때만 보정한다. 오른쪽은 내리고 왼쪽은 올려
+    ; 256픽셀 경계에 맞춘다. 유효한 맵 사이의 스크롤은 유지한다.
+    stz $3E4F
+    lda $3E50
+    and #$01
+    beq +
+    inc $3E50
++:
+    rts
 .endm
 
 ; 내부 스테이지 8·11·13 (M104·M106·M107)의 $BA7C~$BA82.
@@ -77,18 +175,30 @@ M100_00950_CollisionMapX:
     ReadCollisionMapX
 .ends
 
+.bank 87 slot 0
+.org $1376
+.section "M100_001376_000D" force
+    QueueDisplayX
+.ends
+
 .bank 88 slot 0
-.org $0EE2
-.section "M100_002EE2_0008" force
-M100_02EE2_RightLimitMapX:
+.org $0ED6
+.section "M100_002ED6_0039" force
+M100_02ED6_RightLimitMapX:
     ReadLimitMapX
 .ends
 
 .bank 88 slot 0
+.org $0F0F
+.section "M100_002F0F_001B" force
+    ClampMissingPage
+.ends
+
+.bank 88 slot 0
 .org $0F8C
-.section "M100_002F8C_0008" force
+.section "M100_002F8C_0032" force
 M100_02F8C_LeftLimitMapX:
-    ReadLimitMapX
+    LeftLimitAndEdge
 .ends
 
 .bank 89 slot 0
@@ -639,18 +749,30 @@ M101_00950_CollisionMapX:
     ReadCollisionMapX
 .ends
 
+.bank 92 slot 0
+.org $1376
+.section "M101_001376_000D" force
+    QueueDisplayX
+.ends
+
 .bank 93 slot 0
-.org $0EE2
-.section "M101_002EE2_0008" force
-M101_02EE2_RightLimitMapX:
+.org $0ED6
+.section "M101_002ED6_0039" force
+M101_02ED6_RightLimitMapX:
     ReadLimitMapX
 .ends
 
 .bank 93 slot 0
+.org $0F0F
+.section "M101_002F0F_001B" force
+    ClampMissingPage
+.ends
+
+.bank 93 slot 0
 .org $0F8C
-.section "M101_002F8C_0008" force
+.section "M101_002F8C_0032" force
 M101_02F8C_LeftLimitMapX:
-    ReadLimitMapX
+    LeftLimitAndEdge
 .ends
 
 .bank 94 slot 0
@@ -1196,18 +1318,30 @@ M102_00950_CollisionMapX:
     ReadCollisionMapX
 .ends
 
+.bank 98 slot 0
+.org $1376
+.section "M102_001376_000D" force
+    QueueDisplayX
+.ends
+
 .bank 99 slot 0
-.org $0EE2
-.section "M102_002EE2_0008" force
-M102_02EE2_RightLimitMapX:
+.org $0ED6
+.section "M102_002ED6_0039" force
+M102_02ED6_RightLimitMapX:
     ReadLimitMapX
 .ends
 
 .bank 99 slot 0
+.org $0F0F
+.section "M102_002F0F_001B" force
+    ClampMissingPage
+.ends
+
+.bank 99 slot 0
 .org $0F8C
-.section "M102_002F8C_0008" force
+.section "M102_002F8C_0032" force
 M102_02F8C_LeftLimitMapX:
-    ReadLimitMapX
+    LeftLimitAndEdge
 .ends
 
 .bank 100 slot 0
@@ -1776,18 +1910,30 @@ M103_00950_CollisionMapX:
     ReadCollisionMapX
 .ends
 
+.bank 104 slot 0
+.org $1376
+.section "M103_001376_000D" force
+    QueueDisplayX
+.ends
+
 .bank 105 slot 0
-.org $0EE2
-.section "M103_002EE2_0008" force
-M103_02EE2_RightLimitMapX:
+.org $0ED6
+.section "M103_002ED6_0039" force
+M103_02ED6_RightLimitMapX:
     ReadLimitMapX
 .ends
 
 .bank 105 slot 0
+.org $0F0F
+.section "M103_002F0F_001B" force
+    ClampMissingPage
+.ends
+
+.bank 105 slot 0
 .org $0F8C
-.section "M103_002F8C_0008" force
+.section "M103_002F8C_0032" force
 M103_02F8C_LeftLimitMapX:
-    ReadLimitMapX
+    LeftLimitAndEdge
 .ends
 
 .bank 106 slot 0
@@ -2395,18 +2541,30 @@ M104_00950_CollisionMapX:
     ReadCollisionMapX
 .ends
 
+.bank 110 slot 0
+.org $1376
+.section "M104_001376_000D" force
+    QueueDisplayX
+.ends
+
 .bank 111 slot 0
-.org $0EE2
-.section "M104_002EE2_0008" force
-M104_02EE2_RightLimitMapX:
+.org $0ED6
+.section "M104_002ED6_0039" force
+M104_02ED6_RightLimitMapX:
     ReadLimitMapX
 .ends
 
 .bank 111 slot 0
+.org $0F0F
+.section "M104_002F0F_001B" force
+    ClampMissingPage
+.ends
+
+.bank 111 slot 0
 .org $0F8C
-.section "M104_002F8C_0008" force
+.section "M104_002F8C_0032" force
 M104_02F8C_LeftLimitMapX:
-    ReadLimitMapX
+    LeftLimitAndEdge
 .ends
 
 .bank 112 slot 0
@@ -2944,18 +3102,30 @@ M105_00950_CollisionMapX:
     ReadCollisionMapX
 .ends
 
+.bank 116 slot 0
+.org $1376
+.section "M105_001376_000D" force
+    QueueDisplayX
+.ends
+
 .bank 117 slot 0
-.org $0EE2
-.section "M105_002EE2_0008" force
-M105_02EE2_RightLimitMapX:
+.org $0ED6
+.section "M105_002ED6_0039" force
+M105_02ED6_RightLimitMapX:
     ReadLimitMapX
 .ends
 
 .bank 117 slot 0
+.org $0F0F
+.section "M105_002F0F_001B" force
+    ClampMissingPage
+.ends
+
+.bank 117 slot 0
 .org $0F8C
-.section "M105_002F8C_0008" force
+.section "M105_002F8C_0032" force
 M105_02F8C_LeftLimitMapX:
-    ReadLimitMapX
+    LeftLimitAndEdge
 .ends
 
 .bank 118 slot 0
@@ -2974,18 +3144,30 @@ M106_00950_CollisionMapX:
     ReadCollisionMapX
 .ends
 
+.bank 119 slot 0
+.org $1376
+.section "M106_001376_000D" force
+    QueueDisplayX
+.ends
+
 .bank 120 slot 0
-.org $0EE2
-.section "M106_002EE2_0008" force
-M106_02EE2_RightLimitMapX:
+.org $0ED6
+.section "M106_002ED6_0039" force
+M106_02ED6_RightLimitMapX:
     ReadLimitMapX
 .ends
 
 .bank 120 slot 0
+.org $0F0F
+.section "M106_002F0F_001B" force
+    ClampMissingPage
+.ends
+
+.bank 120 slot 0
 .org $0F8C
-.section "M106_002F8C_0008" force
+.section "M106_002F8C_0032" force
 M106_02F8C_LeftLimitMapX:
-    ReadLimitMapX
+    LeftLimitAndEdge
 .ends
 
 .bank 121 slot 0
@@ -3032,18 +3214,30 @@ M107_00950_CollisionMapX:
     ReadCollisionMapX
 .ends
 
+.bank 122 slot 0
+.org $1376
+.section "M107_001376_000D" force
+    QueueDisplayX
+.ends
+
 .bank 123 slot 0
-.org $0EE2
-.section "M107_002EE2_0008" force
-M107_02EE2_RightLimitMapX:
+.org $0ED6
+.section "M107_002ED6_0039" force
+M107_02ED6_RightLimitMapX:
     ReadLimitMapX
 .ends
 
 .bank 123 slot 0
+.org $0F0F
+.section "M107_002F0F_001B" force
+    ClampMissingPage
+.ends
+
+.bank 123 slot 0
 .org $0F8C
-.section "M107_002F8C_0008" force
+.section "M107_002F8C_0032" force
 M107_02F8C_LeftLimitMapX:
-    ReadLimitMapX
+    LeftLimitAndEdge
 .ends
 
 .bank 124 slot 0

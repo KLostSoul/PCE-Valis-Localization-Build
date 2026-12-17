@@ -40,14 +40,14 @@ python tools/build.py --output outputs/Valis-Korean-Edit01
 
 ## 통합판의 변경 범위
 
-기준 일본어 IMG와 통합판을 2,352바이트씩 대조하면 Track 02의 12,954개 섹터 중 297개가 다릅니다. 섹터 헤더와 EDC·ECC를 포함한 RAW 기준입니다. Track 02 앞뒤의 오디오 데이터는 기준 원본과 일치합니다.
+기준 일본어 IMG와 통합판을 2,352바이트씩 대조하면 Track 02의 12,954개 섹터 중 305개가 다릅니다. 섹터 헤더와 EDC·ECC를 포함한 RAW 기준입니다. Track 02 앞뒤의 오디오 데이터는 기준 원본과 일치합니다.
 
 | 구간 | 트랙 또는 모듈 순서 | 각 구간에서 바뀐 섹터 수 |
 |---|---|---|
 | 오프닝 | 18 · 24 | 22 · 23 |
 | 중간 이벤트 | 25 · 19 · 20 · 21 · 26 · 27 · 22 | 23 · 22 · 18 · 18 · 15 · 15 · 27 |
 | 엔딩 | 23 | 43 |
-| 전투 프로그램 | 100 · 101 · 102 · 103 · 104 · 105 · 106 · 107 | 6 · 7 · 7 · 7 · 7 · 3 · 4 · 7 |
+| 전투 프로그램 | 100 · 101 · 102 · 103 · 104 · 105 · 106 · 107 | 7 · 8 · 8 · 8 · 8 · 4 · 5 · 8 |
 | 보스 자막 | 10 · 11 · 12 · 13 · 14 · 15 | 2 · 3 · 3 · 2 · 1 · 2 |
 | 그 밖의 영역 | Track 02 상대 섹터 3~5, 7~8, 282~285, 2946 | 총 10 |
 
@@ -57,8 +57,8 @@ python tools/build.py --output outputs/Valis-Korean-Edit01
 
 | 비교 대상 | SHA-256 |
 |---|---|
-| 패치한 Track 02의 RAW 섹터 전체 | `242caf6b9c6620d3a7ecd7319327c995c2bd258a2c0dc444a86c130a5626b6df` |
-| 기준 원본으로 생성한 전체 BIN | `a7c7bf6e80d316ee1169303294d799443229837c100fd78d355dd49918cff5bd` |
+| 패치한 Track 02의 RAW 섹터 전체 | `d4d87942569afe7ec834ae17aaa97b16414f23109d59bdcb6ef54ef4a70f1609` |
+| 기준 원본으로 생성한 전체 BIN | `be5578abecaa1ab24dfe1c223d721e7904d04a79520a41699fe92da4f12b4377` |
 
 ```powershell
 Get-FileHash -Algorithm SHA256 outputs/Valis-Korean-Edit01/Valis-Korean-v1.0.1.bin
@@ -70,7 +70,7 @@ Get-FileHash -Algorithm SHA256 outputs/Valis-Korean-Edit01/Valis-Korean-v1.0.1.b
 python -c "import hashlib,sys; f=open(sys.argv[1],'rb'); f.seek(3590*2352); print(hashlib.sha256(f.read((16544-3590)*2352)).hexdigest())" outputs/Valis-Korean-Edit01/Valis-Korean-v1.0.1.bin
 ```
 
-위 표는 [보스방 자동 스크롤 보정](korean-source-structure-map.md#보스방-자동-스크롤-종료)을 포함한 통합판의 실측값입니다. 기본 빌드에서는 위 명령의 경로를 `outputs/Valis-Korean-v1.0.1.bin`으로 지정합니다.
+위 표는 [좌우 경계의 표시 보정](korean-source-structure-map.md#좌우-경계의-표시-보정)과 [보스방 자동 스크롤 보정](korean-source-structure-map.md#보스방-자동-스크롤-종료)을 포함한 통합판의 실측값입니다. 기본 빌드에서는 위 명령의 경로를 `outputs/Valis-Korean-v1.0.1.bin`으로 지정합니다.
 
 빌더는 원본 Track 02를 추출할 때와 BIN에 넣기 직전에 검사합니다. 조립 결과와 편집 입력이 [v1.0.1 기준값](../tools/patch.py)의 `RELEASE_INPUT_SHA256`과 일치하면 패치한 Track 02의 SHA-256을 검사합니다. 원본 전체와 패치한 Track 02가 모두 기준값과 일치하면 전체 BIN도 위 표와 대조합니다.
 

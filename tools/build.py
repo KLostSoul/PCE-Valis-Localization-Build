@@ -37,7 +37,7 @@ def sources(stage):
 
 
 def release_input_digest(template, changes):
-    """Bind the reference image check to the actual editable inputs."""
+    """Hash the assembled Track 02 template and editable assets, excluding source comments."""
     from caption_font import FONT_HEX, POSITIONS
     digest = sha256(template)
     for name in sorted(changes):
@@ -82,7 +82,7 @@ def apply_sources(native, track, changes, work):
             raise ValueError(f"v1.0.1 Track 02 SHA-256 mismatch: {actual}")
         print("Verified v1.0.1 Track 02 SHA-256")
     else:
-        print("Custom or partial inputs, skipping v1.0.1 Track 02 reference check")
+        print("Assembled template or assets differ from v1.0.1, skipping reference hash check")
     print(f"Generated assets in {count} data sectors")
     return count
 
