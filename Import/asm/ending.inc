@@ -1,28 +1,29 @@
-; Track 23  ·  엔딩 CG, 자막과 크레딧
-; subtitles.py의 update_track23은 25·26번을 이동 장면에, 28·29번을 정지 장면에 합성한다.
-; 이 네 자막은 일반 패킷의 슬롯 수 갱신에서 제외한다. 나머지는 예약한 VRAM 워드 주소를 사용한다.
-; PanTile은 평면 인덱스 네 개의 하위 8비트를 먼저 쓰고 상위 2비트씩을 마지막 바이트에 모은다.
+; Valis Korean v1.0.2 | Track 23 CG, dialogue, lyrics and credits
+; subtitles.update_track23 composites cues 25-26 into moving graphics and 28-29 into stationary graphics.
+; Exclude these four from ordinary slot updates. The other 68 packets retain their VRAM word allocations.
+; PanTile emits four plane index low bytes, then packs their upper two bits each into byte five.
 
 .macro PanTile
     .db <(\1), <(\2), <(\3), <(\4)
     .db >(\1) | (>(\2) << 2) | (>(\3) << 4) | (>(\4) << 6)
 .endm
-; Y 사전 인덱스, 하드웨어 X좌표, 패턴 번호, 속성 인덱스 순이다.
+; Store Y lookup index, X low, pattern low and attributes. The last byte also carries X and pattern high bits.
 .macro PanSprite
     .db \1, <(\2), <(\3), \4 | ((\2 >> 3) & $60) | ((\3 >> 1) & $80)
 .endm
-; 목적지 인덱스, 원본 타일, X열, Y주사선, 마스크 플래그 순이다.
+; Pack destination and source tile in word one. Word two holds column, scanline relative to 184 and mask flags.
 .macro PanUpload
     .dw \1 | (\2 << 7), \3 | ((\4 - 184) << 4) | (\5 << 10)
 .endm
-; 원문은 길이 뒤에 이어진다. 일치 구간은 이미 복원한 셀에서 복사한다.
+; Within a 128-byte cell, store match length + 125 and backward distance in decoded bytes.
 .macro PanMatch
     .db \1 + 125, \2
 .endm
+; Encode the first argument minus one, followed by the second argument unchanged.
 .macro PanRepeat
     .db \1 - 1, \2
 .endm
-; 모듈 내 바이트 위치와 삽입 방식은 tools/README.md 참조
+; See doc/korean-source-structure-map.md for the fixed module offsets.
 
 ; ===== Module 23 / sector 1794 =====
 
@@ -734,7 +735,7 @@ M23_047B9_MotionTable:
 M23_047CD_fastCallback:
     ldx #$0A
     jmp $653C
-; 빠른 호출과 원래 호출 모두 $650C에 5바이트를 복사한다. 아래 LDX까지가 복원 범위다.
+; Both call variants copy five bytes to $650C. Include the LDX below in the restore range.
 M23_047D2_nativeCallback:
     ldx #$65
     phx
@@ -1018,9 +1019,9 @@ M23_04FC9:
     lda #$02
     sta $2ACE
     rts
-; $8FEF에 있던 JSR $E00F에서 피연산자의 상위 바이트만 여기에 남는다.
+; Only the high operand byte of the original JSR $E00F at $8FEF falls in this range.
 M23_04FF1_originalCallHigh: .db >$E00F
-; $9075–$9191 루틴에서 접근하는 원본 작업 영역이다.
+; Native workspace accessed by the routine at $9075-$9191.
 M23_04FF2_workPointer: .dw $0000
 M23_04FF4_workBase: .dw $0000
 M23_04FF6_workIndex: .db 0
@@ -1115,6 +1116,7 @@ M23_05857_nativeWait:
     lda #$0F
     sta.b $F9
     rts
+; Service the CD clock before publishing the two-byte position at $AFFE/$AFFF.
 M23_058BA_clockTick:
     jsr $98CA
     lda $9860
@@ -1427,7 +1429,7 @@ T23_Cue72_Packet:
     .dw $7D00, $7D40, $7D80, $7DC0, $7E00, $7E40, $7E80, $7EC0, $7F00
     .dsb 34,0
 PanSatGuardStart:
-    ; $4F40에 복사한다. 두 이동 구간에서 원본 SAT 작성 경로를 유지한다.
+    ; Copy to $4F40. Both pan sequences keep the native SAT construction path.
     lda $502C
     dea
     bne PanNativeEntry
@@ -2706,7 +2708,7 @@ M23_0A8F9:
     stz $C907
 M23_0A8FF:
     rts
-; 목록 시작점 $3800에서 세 항목을 고른다. 마스크 비트와 저장한 Y 좌표 상하위 배열의 인덱스를 일치시킨다.
+; Select three records relative to $3800. Keep mask bits aligned with both saved Y byte arrays.
 M23_0A900_satOffsets: .db $28,$38,$50
 M23_0A903_satMaskBits: .db 1,2,4
 M23_0A906_relativeX: .db 0
@@ -4052,6 +4054,7 @@ M23_0C09C_saveWorkspace:
     jsr $E01E
     pha
     ldx #$33
+; Restore the CD workspace and the eight saved parameter bytes before unwinding the caller state.
 M23_0C0B3_restoreWorkspace:
     lda $C0E4,x
     sta $224C,x
@@ -4446,7 +4449,7 @@ T23_Cue62_Packet:
     .dw $0F40, $0F80, $7F00, $7F40, $7F80, $7FC0
     .dsb 27,0
     .db $FF
-; $DE00부터 $019E바이트를 $7E57–$7FF4에 복사한다. 분기표는 복사 후의 CPU 주소를 담아야 한다.
+; Copy $019E bytes from $DE00 to $7E57-$7FF4. Jump table entries use the relocated CPU addresses.
 M23_0DE00_fadeImage:
     php
     sei
@@ -4577,7 +4580,7 @@ M23_0DEDF:
     sta $DF71
     plx
     rts
-; 복사 후 JMP ($7F6C,X)가 읽는 16개 목적지다. X는 워드 인덱스를 두 배로 만든 바이트 오프셋이다.
+; After relocation, JMP ($7F6C,X) uses these 16 targets. X is twice the entry index.
 M23_0DF15_fadeDispatch:
     .dw $7E57+(T23_FadeAt7EEF-M23_0DE00_fadeImage),$7E57+(T23_FadeAt7EE3-M23_0DE00_fadeImage)
     .dw $7E57+(T23_FadeAt7EED-M23_0DE00_fadeImage),$7E57+(T23_FadeAt7EE5-M23_0DE00_fadeImage)
@@ -4595,7 +4598,7 @@ M23_0DF15_fadeDispatch:
     lda #$85
     tam #$40
     rts
-; $7FBD에서 8개 워드를 읽어 $7F7C부터 덮는다. 첫 표의 앞 8개 항목은 유지한다.
+; Copy eight words from $7FBD over the second half at $7F7C. Keep entries 0-7 intact.
 M23_0DF4A_updateFadeDispatch:
     tii $7FBD,$7F7C,$0010
     lda #$85
@@ -4638,7 +4641,7 @@ T23_FadeAt7FDC:
 T23_FadeAt7FDF:
     ldx $264B
     jmp $DED1
-; $29B6 하위 3비트로 선택하는 8개 진입점이다. 지연 길이는 각 진입점부터 남은 NOP 수에 따라 달라진다.
+; The low three bits of $29B6 select one of eight entries. The remaining NOPs determine the delay.
 M23_0DF8E_paletteDispatch:
     .dw $7E57+(T23_FadeAt7FDA-M23_0DE00_fadeImage),$7E57+(T23_FadeAt7FD2-M23_0DE00_fadeImage)
     .dw $7E57+(T23_FadeAt7FDC-M23_0DE00_fadeImage),$7E57+(T23_FadeAt7FDB-M23_0DE00_fadeImage)
@@ -5332,7 +5335,7 @@ T23_HideTimeHi:
     .db $1D, $20, $21, $22, $37, $38, $39, $3A, $3B, $3C, $3C, $3E, $3F, $40, $41, $43
     .db $44, $46, $47, $48, $4A, $52, $53, $55, $56, $57, $59, $5B, $5D, $5E, $60, $62
     .db $63, $64, $65, $6C, $6E, $6F, $70, $72
-; CG 준비 시점을 고정한 표다. 자막 표시 시각은 SRT에서 별도로 읽는다.
+; These split tables schedule CG preparation independently of the SRT display times.
 T23_PrepareTimeLo: ; $BB20, 72 cues
     .db $A0, $67, $2E, $AA, $0A, $FA, $50, $81, $02, $3F, $81, $FA, $DA, $9C, $10, $42
     .db $E9, $8C, $ED, $90, $1E, $9E, $11, $8C, $29, $E6, $E4, $6E, $43, $3D, $A9, $3D
@@ -5345,6 +5348,7 @@ T23_PrepareTimeHi: ; $BB68, 72 cues
     .db $17, $19, $1A, $1A, $2B, $2C, $2C, $2D, $2E, $2F, $2F, $30, $31, $32, $33, $34
     .db $35, $37, $38, $39, $3A, $41, $42, $42, $44, $45, $45, $47, $49, $4A, $4B, $4D
     .db $4E, $4F, $4F, $55, $56, $58, $58, $59
+; Index low pointer, high pointer and bank with the same cue number. The four composited cues retain their indices.
 T23_CaptionPtrLo:
     .db $D2, $26, $80, $C2, $E5, $2A, $58, $CA, $14, $2F, $55, $7F, $DD, $34, $6E, $87
     .db $FF, $3B, $64, $BE, $06, $48, $67, $AB, $E2, $E2, $E2, $FB, $FB, $FB, $1D, $45
@@ -5610,8 +5614,8 @@ M23_0FFE8:
 M23_35235:
 Pan25_PlaneCount:
     .dw $01C9
-    ; 모드 0은 비우기, 1은 채우기, 2는 원문, 3은 부모 복사, 4와 5는 부모를 아래와 위로 이동한다.
-    ; 행 마스크가 선택한 워드를 행 번호가 작은 순서로 교체한다.
+    ; Plane modes: 0 clear, 1 fill, 2 literal, 3 copy parent, 4 shift parent down, 5 shift parent up.
+    ; Replace the words selected by the row mask in ascending row order.
 Pan25_Plane000:
     .db $00
     .dw $0000
@@ -9147,15 +9151,15 @@ PanCell66:
     PanMatch 4, 1
     PanMatch 73, 8
 PanMovingOffsets:
-    ; 25·26번 평면 포인터의 하위 바이트 배열과 상위 바이트 배열
+    ; Cues 25-26: plane pointers, low bytes then high bytes.
     .db <0, <13139, >0, >13139
-    ; 25·26번 타일 포인터의 하위 바이트 배열과 상위 바이트 배열
+    ; Tile pointers, low bytes then high bytes.
     .db <4079, <18407, >4079, >18407
-    ; 25·26번 마스크 포인터의 하위 바이트 배열과 상위 바이트 배열
+    ; Mask pointers, low bytes then high bytes.
     .db <5579, <19987, >5579, >19987
-    ; 25·26번 스프라이트 포인터의 하위 바이트 배열과 상위 바이트 배열
+    ; Sprite pointers, low bytes then high bytes.
     .db <6216, <20689, >6216, >20689
-    ; 25·26번 명령 포인터의 하위 바이트 배열과 상위 바이트 배열
+    ; Command pointers, low bytes then high bytes.
     .db <10213, <25340, >10213, >25340
     lda $BD8C
     sec
@@ -12762,7 +12766,7 @@ Pan25_Commands:
     .db $6A, $3E
     PanUpload 22, 28, 10, 215, 1
     PanUpload 23, 30, 11, 215, 1
-    ; 목적지와 타일이 먼저 나오고 두 번째 워드는 다음 창에서 이어진다.
+    ; Destination and tile come first. The second word continues in the next window.
     .dw 24 | (128 << 7)
 .ends
 
@@ -13229,8 +13233,8 @@ Pan25_TailCount:
     .dw $6600, $6640, $6680, $66C0
 Pan26_PlaneCount:
     .dw $0282
-    ; 모드 0은 비우기, 1은 채우기, 2는 원문, 3은 부모 복사, 4와 5는 부모를 아래와 위로 이동한다.
-    ; 행 마스크가 선택한 워드를 행 번호가 작은 순서로 교체한다.
+    ; Plane modes: 0 clear, 1 fill, 2 literal, 3 copy parent, 4 shift parent down, 5 shift parent up.
+    ; Replace the words selected by the row mask in ascending row order.
 Pan26_Plane000:
     .db $00
     .dw $0000

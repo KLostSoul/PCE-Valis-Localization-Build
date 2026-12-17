@@ -1,9 +1,10 @@
-; 발리스 한글판 v1.0.2  ·  HuC6280 공통 정의와 조립 순서
-; 섹션 이름 M번호_오프셋_길이에서 뒤 두 값은 모듈 시작부터 센 16진수 바이트 단위다.
-; tools/patch.py의 assemble_sections가 모듈 시작 섹터와 오프셋으로 삽입 위치를 계산한다.
-; .org는 오프셋의 하위 13비트다. CPU 주소를 구할 때는 실행 시점의 MPR과 RAM 복사 위치를 확인한다.
-; 섹션 밖으로 이어지는 상대 분기는 <(목적지-다음 명령 위치)로 표기했다. 복사본은 RAM 기준이다.
+; Valis Korean v1.0.2 | HuC6280 definitions and module assembly order
+; M<decimal module>_<hex byte offset>_<hex byte count> identifies a fixed payload range.
+; tools/patch.py::assemble_sections adds the offset to the module's Track 02 sector * 2048.
+; .org is the offset within an 8 KiB page. Resolve CPU addresses through the live MPRs and RAM copies.
+; For external branches, <(target - next PC) encodes the displacement at the execution address.
 
+; WLA uses $2010-byte link banks. Only named sections are copied, with .org checked modulo $2000.
 .memorymap
 defaultslot 0
 slotsize $2010
@@ -15,18 +16,18 @@ banksize $2010
 banks 128
 .endro
 
-; 충돌과 이동 한계에는 BXR과 독립된 맵 좌표를 쓴다.
+; Collision and movement limits use logical map X, independent of the queued BXR value.
 .define MapXLo $3A57
 .define MapXHi $3A58
 
-; 쓰기 가능한 CD RAM에서 실행한다. A와 Y는 외곽선 및 글자 평면의 주소를 가리킨다.
-; SAT 진입 시 A는 길이, X와 Y는 레코드 포인터의 하위와 상위 바이트다.
+; The shared uploader executes in writable CD RAM. A/Y point to the coverage and ink planes.
+; At the SAT entry, A holds the byte count and X/Y hold the source pointer, low byte first.
 .define sharedTileTransfer $BF18
 .define sharedInkTransfer1 $BF1F
 .define sharedInkTransfer2 $BF26
 .define sharedSatTransfer $BF3B
-; 타일 입력은 A가 주소 하위, Y가 상위다. 첫 TIA로 64바이트를 보내고 뒤쪽 32바이트를 두 번 더 쓴다.
-; 아래 코드가 RAM에서 TIA의 피연산자를 직접 고친다. 명령 길이를 바꾸면 위 네 주소도 다시 계산한다.
+; $BF00 takes source low/high in A/Y. Send 64 bytes, then repeat the 32 ink bytes for planes 2 and 3.
+; The routine rewrites its own TIA operands. Keep the four addresses above in sync with the code.
 .macro EmitSharedSubtitleOutput
 SharedOutputStart\@:
   sta sharedTileTransfer+1.w
@@ -50,8 +51,8 @@ SharedInkOp2\@:
   tia $FFFF,$0002,32
   rts
 
-; SAT 전송은 A가 0이면 생략한다. 길이의 하위 바이트만 갱신하므로 한 번에 255바이트까지 지정한다.
-  ; $BF2E에서 SAT 전송을 시작한다.
+; Skip an empty SAT upload. Only the low length byte is patched, so the maximum is 255 bytes.
+  ; Enter at $BF2E to upload SAT records directly.
   cmp #0
   beq +
   sta sharedSatTransfer+5.w
@@ -62,14 +63,14 @@ SharedSatOp\@:
   tia $FFFF,$0002,1
 +:
   rts
-  ; 각 호출부가 $BF00에 놓는 코드와 RAM에서 수정할 TIA 위치를 대조한다.
+  ; Check each expansion against the TIA opcodes in the relocated $BF00 image.
   .assert SharedTileOp\@ - SharedOutputStart\@ == sharedTileTransfer - $BF00
   .assert SharedInkOp1\@ - SharedOutputStart\@ == sharedInkTransfer1 - $BF00
   .assert SharedInkOp2\@ - SharedOutputStart\@ == sharedInkTransfer2 - $BF00
   .assert SharedSatOp\@ - SharedOutputStart\@ == sharedSatTransfer - $BF00
 .endm
 
- ; CD 재생 위치는 하위와 상위 바이트 배열로 나눈다.
+ ; Emit all low bytes before all high bytes so one index selects both halves of a sector count.
 .macro SectorLookup
   .rept \1 index digit
     .db <(digit*\2)
@@ -87,10 +88,10 @@ SharedSatOp\@:
     .dsb 6,$FF
 .endm
 
-; BCD를 변환하고 초당 75섹터 기준으로 필드 사이의 위치를 고정소수점으로 보간한다.
-; Track 19·20·21·26·27은 이 280바이트 구조를 공유한다.
-; 초와 분을 CD 섹터로 환산한다. 각 표에는 하위 바이트가 먼저 모이고 상위 바이트가 뒤따른다.
-; 응답 사이의 경과 필드 표도 같은 방식이다. 표 길이를 바꾸면 뒤의 CD 작업 영역까지 이동한다.
+; Tracks 19, 20, 21, 26 and 27 share the same 280-byte clock layout.
+; BcdTens converts a high nibble to tens. Entries A-F map to $FF.
+; Convert seconds and minutes to 75 Hz CD sectors using split low/high tables.
+; Interpolate by field age in 1/256 sectors (321 per field, rounded by 128). CD workspace follows.
 .macro EventClockData
     BcdTens
     SectorLookup 60,75
@@ -114,7 +115,7 @@ SharedSatOp\@:
 .endm
 
 
-; 연속된 타일 16개를 만든다. 팔레트 번호는 한 바이트에 4비트씩 두 개를 담는다.
+; BatRow16 emits consecutive tile IDs. Each palette byte selects the even tile first (low nibble).
 .macro BatPair args tile, colors
     .dw tile + ((colors & $0F) << 12)
     .dw tile + 1 + ((colors & $F0) << 8)
@@ -130,13 +131,13 @@ SharedSatOp\@:
     BatPair first+14,p7
 .endm
 
-; $5648에 3바이트만 복사한다. STA의 피연산자 $0002는 대상에 남긴다.
+; Restore only three bytes at $5648. The existing STA operand ($0002) remains in RAM.
 .macro RestoreRowPrefix
     lda ($04)
     .db $8D ; STA absolute
 .endm
 
-; 조립 뒤 자막 및 그래픽 도구가 예약 영역을 채운다. 번역과 그림의 편집 원본은 Import에 있다.
+; After linking, the asset builders fill reserved ranges from Import. Gaps retain original disc data.
 .include "opening.inc"
 .include "events.inc"
 .include "track22.inc"

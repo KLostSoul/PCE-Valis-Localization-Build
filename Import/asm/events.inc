@@ -1,6 +1,6 @@
-; 중간 이벤트  ·  Track 19–21, 26, 27, 25, 24
-; 파일 안의 모듈 순서는 디스크 배치와 다르다. 각 섹션의 모듈 번호와 상대 위치로 삽입한다.
-; 자막 패킷의 VRAM 워드 주소와 줄별 셀 수는 subtitles.py가 읽는다. .dsb는 후속 데이터의 위치를 고정한다.
+; Valis Korean v1.0.2 | Event modules in source order: 19-21, 26, 27, 25, 24
+; patch.EVENT_SECTORS maps each module to disc space independently of include order.
+; subtitles.py reads the reserved VRAM words and cell counts. Keep .dsb padding to preserve later offsets.
 
 
 ; ===== Module 19 / sector 2562 =====
@@ -1776,8 +1776,8 @@ M19_0B011:
     tii $D033,$C18C,$0003
 M19_0B021:
     rts
-; $C1CA에 4바이트, $C0D3과 $C18C에 각각 3바이트를 복사한다. 아래 restore 레코드도 같은 길이다.
-; $D036과 $D037은 IRQ가 검사하는 상태값이다. 마지막 STA의 복사 범위에서 제외한다.
+; Copy four bytes to $C1CA and three each to $C0D3 and $C18C. Restore the same lengths below.
+; Exclude $D036 and $D037 from the last STA copy. The IRQ reads those bytes as state.
 M19_0B022_installC1CA:
     jsr $CFCC
     nop
@@ -2557,6 +2557,7 @@ T19_HideTimeHi:
     .db $02, $03, $03, $04, $05, $06, $07, $07, $08, $08, $09, $0A, $0A, $0B, $0C, $0D
     .db $0D, $0E, $0E, $0F, $10, $11, $12, $13, $14, $14, $15, $16, $16, $17, $18, $19
     .db $1A, $1B
+; Use one cue index across the split preparation times, pointer bytes, bank and capacity tables.
 T19_PrepareTimeLo:
     .db $CD, $72, $45, $CC, $00, $E2, $8F, $31, $85, $24, $EE, $61, $4E, $F4, $AB, $28
     .db $28, $CD, $12, $9D, $9D, $A9, $7E, $39, $7E, $12, $0A, $FF, $65, $D9, $DA, $45
@@ -2662,6 +2663,7 @@ M19_0DF50:
 .bank 19 slot 0
 .org $0600
 .section "M19_00E600_0978" force
+; Install the two RAM fragments and the three-byte hook before enabling clock state.
 M19_0E600_CddaClock:
     tii $CF08,$3E90,$0066
     tii $CA3B,$3F29,$0025
@@ -3036,7 +3038,7 @@ M19_0E8B6:
 T19_ClockData:
     EventClockData
     jmp $3E90
-; 복구 길이는 각 3바이트다. 마지막 명령의 나머지 바이트는 대상 메모리에 남긴다.
+; Restore three bytes per record. Leave any trailing instruction bytes in destination RAM.
 M19_0EA35_nativeCounter: .db $64,$03,$64 ; $523B
 M19_0EA38_nativeBlankEntry: .db $08,$78,$43 ; $7C36
 M19_0EA3B_blankSatBridge: ; copied to $3F29
@@ -5530,7 +5532,7 @@ T20_ClockData:
     EventClockData
     jmp $3E90
 M20_0BC60_nativeCounter: .db $64,$03,$64 ; restore prefix at $523B
-; $7CD7에 번갈아 설치하는 3바이트 명령이다.
+; Alternate these three-byte instructions at $7CD7.
 M20_0BC63_primePollHook:
     jsr $3F29
 M20_0BC66_nativePrimePoll:
@@ -6244,7 +6246,7 @@ M20_0C246:
     jmp $3F5C
     .db $4D, $A2
     lda #$0D
-; 이 진입점은 A를 VRAM 쓰기 주소의 상위 바이트로 사용한다. 바로 앞의 LDA를 거치면 $0D가 된다.
+; Enter here with the VRAM write address high byte in A. Enter one LDA earlier to select $0D.
 M20_0C24D_publishCaptionPage:
     st0 #$00
     st1 #$00
@@ -6318,7 +6320,7 @@ M20_0C482:
     rts
 M20_0C485_pendingStatus: .db 0
 M20_0C486_physicalCaptionField: .dw 0
-; $5000에 상주하는 복사본의 진입점은 $5026이다.
+; Enter the image copied to $5000 at $5026.
 M20_0C488_captionSatFinish:
     cpy #$80
     bne M20_0C49D
@@ -8191,7 +8193,7 @@ M21_0BAD4:
 T21_ClockData:
     EventClockData
     jmp $3E90
-; $523B에는 처음 3바이트만 복구한다.
+; Restore only the first three bytes at $523B.
 M21_0BC2C_nativeCounter:
     .db $64, $03, $64
 M21_0BC2F_satSlackService:
@@ -8881,7 +8883,7 @@ T21_latchedCaption: .db 0
 T21_nextCaption: .db 0
 T21_preparingCue: .db 0
 T21_preparedCue: .db 0
-; 타일 준비 진행량과 페이지 준비 상태를 따로 둔다. 표시용 SAT와 대기용 SAT는 각각 19개 항목이다.
+; Track tile progress separately from page readiness. Both active and pending SAT lists hold 19 entries.
 T21_preparedTiles: .db 0
 T21_captionPagesReady: .db 0
 T21_dataPointer: .dw 0
@@ -10290,8 +10292,8 @@ track26GridWords:
   TRACK26_GRID_ROW $1D0,$11,$11,$01,$00,$00,$00,$00,$00
   TRACK26_GRID_ROW $1E0,$11,$11,$00,$00,$00,$00,$00,$00
   TRACK26_GRID_ROW $1F0,$11,$11,$00,$00,$00,$00,$00,$00
-  ; 원본 Y=$0100은 32–47행을 쓴다. 48행($0600)은 비워 둔다.
-  ; 확장 표시에서는 하단 래스터 IRQ가 CR을 끄기 전에 다음 행을 읽을 수 있다.
+  ; Native Y = $0100 selects rows 32-47. Keep row 48 (BAT word $0600) blank.
+  ; The extended display can fetch that row before the lower raster IRQ disables display via CR.
   .rept 32
     .dw $00FF
   .endr
@@ -10474,8 +10476,8 @@ track26FirstBatRowHigh:
   .rept 16 index firstBatRow
     .db ($04+(firstBatRow*64>>8))
   .endr
-; 양쪽 경계 타일은 온전히 유지한다. 양옆의 16픽셀 마스크가
-; 경계 밖의 픽셀만 가려 원본 CG가 잘리지 않게 한다.
+; Keep both edge tiles intact. The 16-pixel masks on either side hide only the pixels
+; outside the window, preserving the visible edges of the original CG.
 track26FirstBatData:
   .rept 16 index firstBatRow
     .rept 16 index firstBatCol
@@ -11327,7 +11329,7 @@ M26_0BAF5:
 T26_ClockData:
     EventClockData
     jmp $3E90
-; $523B에는 세 바이트만 복구한다. 다음 JSR은 $7E00에 따로 복사하므로 두 레코드를 합치지 않는다.
+; Restore three bytes at $523B. Copy the following JSR separately to $7E00.
 M26_0BC4D_nativeCounter: .db $64,$03,$64
 M26_0BC50_nativeCallback:
     jsr $523F
@@ -12087,7 +12089,7 @@ T26_TilePattern: .dw 0
 T26_RunLength: .db 0
 T26_PreviousPointers: .dsb 4,0
 T26_TilePlanes: .dsb 64,0
-; 표시용, 대기용, 지우기용 스프라이트 목록이다. 각 목록은 8바이트짜리 항목 11개다.
+; Active, pending and clear SAT lists each contain eleven eight-byte records.
 T26_CaptionSat: .dsb 11*8,0
 T26_QueuedSat: .dsb 11*8,0
 T26_BlankSat: .dsb 11*8,0
@@ -15078,8 +15080,8 @@ M27_0B420:
     tii $D453,$50B9,$0004
     tii $D457,$50C0,$0003
     rts
-; $D43F가 0이면 복원 작업을 건너뛴다. 두 코드 묶음의 목적지는 차례로 $50A4, $50B9, $50C0이다.
-; 각각 6, 4, 3바이트만 전송한다. 첫 TIA의 길이 상위 바이트는 대상 RAM에 있는 값을 유지한다.
+; Skip restoration when $D43F is zero. Both variants target $50A4, $50B9 and $50C0 in order.
+; Copy 6, 4 and 3 bytes respectively. Preserve the high length byte of the first TIA in RAM.
 M27_0B43F_midFadeActive: .db $00
 M27_0B440_nativeMidFadeBeginning: .db $E3,$31,$24,$02,$00,$02
 M27_0B446_nativeMidFadeControl:
@@ -16838,6 +16840,7 @@ T25_PrepareHigh:
     .db $24, $25, $26, $27, $28, $29, $2A, $2A, $2B, $2C, $2D, $33, $33, $35, $35, $36
     .db $37, $38, $39
     .db $FF
+; Track 25 resolves pointers relative to CPU $C000 in the bank at module offset $8000.
 T25_CaptionPtrLo:
     .db $A8, $C7, $CE, $D7, $F9, $0C, $19, $3F, $46, $5A, $6A, $73, $8C, $9B, $AA, $C0
     .db $CA, $E7, $06, $1C, $36, $48, $5F, $78, $92, $C7, $D1, $E8, $02, $2E, $36, $52
@@ -17133,6 +17136,7 @@ T25_PatternWordTable:
     .dw $0880, $08C0
 T25_BuiltinLo: .dsb 16,0
 T25_BuiltinHi: .dsb 16,0
+; indexed_captions orders Hangul first, then the other characters. Regenerate text indices with the atlas.
 T25_GlyphAtlas: ; generated by indexed_captions
     .dsb 194*24,0
     .dsb 5,$FF
@@ -18641,7 +18645,7 @@ M25_0AC5D:
     tia $CCE3,$0002,$0080
     rts
 T25_ThirdSceneMasks: ; $CC83, 3 records
-    ; 스프라이트 항목은 Y, X, 패턴, 속성 순이다.
+    ; Each SAT entry contains four words in order: Y, X, pattern and attributes.
     .dw $00F7, $0074, $0050, $1181
     .dw $00F7, $0094, $0050, $1181
     .dw $00F7, $00B4, $0050, $1181
@@ -19426,7 +19430,7 @@ M25_0C350:
     jsr $BF00
     bra M25_0C367
 M25_0C364_pageGap: .db $00
-; $A365/$A366은 $BF00 호출에 쓰는 하위·상위 포인터다. 한 번 처리할 때마다 $40씩 진행한다.
+; $A365/$A366 hold the source pointer for $BF00. Advance by $40 bytes per cell.
 M25_0C365_tileSource: .dw $AAF7
 M25_0C367:
     lda $A365
@@ -20258,7 +20262,7 @@ T25_paintCoveredLow: .db 0
 T25_workingCaptionSat: .dsb 21*8,0
 T25_preparedPatterns: .dsb 21*64,0
 T25_paintCoverageRows: .dsb 576,0
-; paintStoreTile의 피연산자 저장 공간이다. 실행 경로에서 건너뛴다.
+; Operand storage for paintStoreTile. Control flow skips these bytes.
 T25_paintStoreTile: .db $73
     .dw $B479,$AAF7,64
 T25_thirdMasks:
@@ -20430,7 +20434,7 @@ M25_0DF00_sharedSubtitleTile:
 M25_0DF50_mergeInk:
     cla
     bra M25_0DF84
-    ; 실행 중 BRA의 변위를 바꿔 시프트 횟수를 선택한다.
+    ; Patch the BRA displacement at runtime to select the shift count.
     .rept 7
     lsr $B316
     ror $B317
@@ -20452,7 +20456,7 @@ M25_0DF84:
 M25_0DF9B_mergeCoverage:
     cla
     bra M25_0DFCF
-    ; 실행 중 BRA의 변위를 바꿔 시프트 횟수를 선택한다.
+    ; Patch the BRA displacement at runtime to select the shift count.
     .rept 7
     lsr $AA4D
     ror $AA4E
@@ -20956,7 +20960,7 @@ T25_BcdTens:
     BcdTens
     SectorLookup 60,75
     SectorLookup 4,4500
-; CD에서 얻은 위치와 자막을 그릴 위치를 각각 16비트로 보관한다. freshPosition은 새 응답 여부다.
+; Keep separate 16-bit CD and caption positions. freshPosition marks a new response.
 T25_sampledPosition: .dw 0
 T25_drawPosition: .dw 0
 T25_freshPosition: .db 0
@@ -21020,7 +21024,7 @@ T25_RawBatRowStart:
     sta $3F67
 T25_RawBatRowOp:
     tia $FFFF,$0002,$0000
-    ; $3F56으로 옮긴 뒤 $3F63은 입력 주소, $3F67은 전송 길이의 하위 바이트다.
+    ; After relocation to $3F56, $3F63 holds the source address and $3F67 the low length byte.
     .assert T25_RawBatRowOp - T25_RawBatRowStart == $3F62 - $3F56
     clc
     lda.b $04
@@ -21780,7 +21784,7 @@ M24_05D0D:
 .bank 54 slot 0
 .org $1E7F
 .section "M24_009E7F_0026" force
-; 우산 스프라이트의 슬롯이 자막 목록과 겹치지 않게 한다.
+; Keep the umbrella sprite slot outside the caption list.
 M24_09E7F_reserveReikoUmbrellaSat:
     php
     sei
@@ -22411,9 +22415,9 @@ M24_0AD14:
     pla
     plp
     rts
-; $AC00을 $83CA로 복사하면 두 표는 $84E6과 $84EE에 놓인다.
-; $2AEE가 1부터 시작하므로 $84E5,X와 $84ED,Y에서 읽는다.
-; 선택값 $2AEE는 1부터 시작한다. 아래 두 표의 같은 열이 한 전송의 페이지 수와 나머지 길이다.
+; Copying $AC00 to $83CA places the two tables at $84E6 and $84EE.
+; The selector at $2AEE starts at one, so index from $84E5,X and $84ED,Y.
+; Matching entries give the full page count and remaining byte count for one transfer.
 M24_0AD1C_maskTransferPageCounts:
     .db $18,$19,$19,$28,$19,$28,$28,$19
 M24_0AD24_maskTransferTailCounts:
@@ -22428,9 +22432,9 @@ M24_0AD2C_stageLastMaskRightPlane:
     sta.b $D4
     rts
     .db $FF ; last byte before snapshot patterns at $CD40
-; 일본어판의 사전 렌더링 자막이다. 한글 모드에서는 earlyPixels 경로를 건너뛴다.
-; 16×16 스프라이트는 글자와 외곽선 1픽셀을 합친 면을 먼저 두고 평면 1–3에 공통으로 쓸 글자 면을 둔다.
-; 행은 리틀 엔디언 워드이며 비트 15가 왼쪽이다. 원본 프로그램이 이 뱅크를 재사용한다.
+; Native prerendered Japanese captions. Korean mode bypasses earlyPixels.
+; Each 16x16 sprite stores coverage (ink and one-pixel outline) followed by ink shared by planes 1-3.
+; Rows are little-endian words with bit 15 on the left. The native program reuses this bank.
 T24_EarlyPatterns:
 T24_EarlyCell00: ; $CD40
     .dw $0000,$0000,$1C00,$7F80,$7F80,$7F80,$3FC0,$3FEF,$7FFF,$FFFF,$FF77,$FFF0,$FFF0,$FFE0,$7FC0,$0000 ; coverage
@@ -22873,8 +22877,8 @@ M24_0C1A8_stopCdClock:
     jmp $A26C
 T24_PollWait: .db $FF
 T24_CachedVisible: .db 0
-; 이전 타이머 처리의 끝부분이다. CDDA 연결 루틴은 표시 상태에 따라 직접 분기한다.
-; 표시 중이면 $A1CD, 대기 중이면 $A1E0으로 간다.
+; Tail of the previous timer handler. The CD-DA hook branches according to display state.
+; Continue at $A1CD while displaying or $A1E0 while waiting.
 T24_OriginalTimerTail:
     and #$7F
     cmp $A998,x
@@ -23327,7 +23331,7 @@ T24_batMode: .db 0
 T24_batRows: .db 0
 T24_batPatternHigh: .db 0
 T24_batColors: .db 0
-; 이전 자막과 현재 자막의 사용 수를 따로 둔다. 짧은 자막으로 바뀔 때 이전 슬롯의 잔상을 지우는 데 쓴다.
+; Keep both slot counts so shorter captions can clear leftover sprites from the previous cue.
 T24_usedCaptionSlots: .db 0
 T24_previouslyUsedSlots: .db 0
 T24_preparedCaption: .db 0
@@ -23337,7 +23341,7 @@ T24_captionSat: .dsb 24*8,0
 T24_outlinePlane: .dsb 32,0
 T24_inkPlane: .dsb 32,0
 T24_inkRows: .dsb 576,0
-; $5000에 복사할 RAM 연결 루틴이다.
+; Copy this RAM hook to $5000.
 M24_0C8F0_startBridge:
     cly
     jsr $5020
@@ -23417,6 +23421,7 @@ T24_PrepareTimeHi:
     .db $13, $13, $14, $15, $15, $17, $18, $19, $1A, $1A, $1B, $1C, $1D, $1E, $1E, $20
     .db $21, $21, $22, $23, $23, $24, $26, $26, $28, $28, $29, $2B, $2D, $2F, $2F, $34
     .db $34, $FF
+; Track 24 uses CPU $A000 for the bank at module offset $C000. Read both pointer arrays before repacking.
 T24_CaptionPtrLo:
     .db $28, $49, $61, $7D, $9D, $B1, $C6, $E6, $19, $38, $55, $62, $75, $8F, $B3, $C1
     .db $E5, $FF, $12, $34, $44, $80, $A1, $CC, $F9, $06, $33, $48, $60, $82, $8C, $CA
@@ -23570,6 +23575,7 @@ T24_Cue47_Text:
     .dsb 10,0
     .db $00
 T24_SymbolIndices: .dsb 64,0
+; The font starts at bank offset $1054. Keep its end at or below the exclusive limit $1FBD.
 T24_GlyphAtlas: ; generated by indexed_captions
     .dsb 163*24,0
 T24_Cue48_Text:
@@ -23876,7 +23882,7 @@ M24_3AA24_fifthSatOffsets:
 M24_3AA2A_fifthSatSaved:
     .db $00, $00, $00, $00, $00, $00
 M24_3AA30_fifthMaskSAT:
-    ; 스프라이트 항목은 Y, X, 패턴, 속성 순이다.
+    ; Each SAT entry contains four words in order: Y, X, pattern and attributes.
     .dw $006F, $0038, $0078, $108D
     .dw $006F, $00F8, $0078, $108D
     .dw $008F, $0038, $0078, $108D
@@ -25276,7 +25282,7 @@ T24_DynamicMasks16:
     .dw $007B, $00E0, $0050, $3180
     .dw $00BB, $00E0, $0050, $3180
 M24_3B7D0_dynamicMasks17:
-    ; 스프라이트 항목은 Y, X, 패턴, 속성 순이다.
+    ; Each SAT entry contains four words in order: Y, X, pattern and attributes.
     .dw $0061, $0048, $0050, $0180
     .dw $0061, $0068, $0050, $0180
     .dw $0061, $0088, $0050, $0180

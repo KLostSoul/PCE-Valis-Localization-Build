@@ -1,6 +1,6 @@
-; 보스 이벤트  ·  Track 10–15
-; Track 10은 압축된 자막을 직접 푼다. Track 11–15는 subtitles.py의 boss_packet이 타이밍 표 뒤에 셀을 넣는다.
-; 보스 모듈의 시작 섹터와 크기는 tools/patch.py의 BOSS_SECTORS에서 관리한다.
+; Valis Korean v1.0.2 | Boss dialogue, Tracks 10-15
+; subtitles.boss_packet writes 10-byte timing records and cell data. Track 10 decodes runs at runtime.
+; patch.BOSS_SECTORS gives the first Track 02 sector and sector count for each module.
 
 
 ; ===== Module 10 / sector 12948 =====
@@ -9,8 +9,10 @@
 .org $0000
 .section "M10_000000_0BBC" force
 M10_00000:
+; Track 10 has a four-byte header and up to 23 cells per cue. Keep compressed runs clear of the resident code.
 T10_PacketHeader:
     .db $54, $31, $30, $4B
+; Timing record: start word, end word, CPU pointer, then (cell count, SAT X) for each of two lines.
 T10_Cue01_Timing:
     .dw $00F3, $0171, $C8E2
     .db $09, $5C, $00, $00
@@ -64,8 +66,8 @@ M10_00BDC_track10SharedExpand:
 M10_00BEC:
     plp
     rts
-; ($40),Y에서 길이 토큰을 읽는다. 최상위 비트가 1이면 0으로 채우고 0이면 원문 바이트를 복사한다.
-; X는 $CDC0부터 쓴 바이트 수다. 토큰 종료 후 검사하므로 마지막 묶음이 정확히 64바이트에서 끝나야 한다.
+; Read a run length from ($40),Y. Bit 7 selects zero fill, otherwise copy the following literal bytes.
+; X counts bytes written at $CDC0. The decoder checks only between runs, so end exactly at 64 bytes.
 M10_00BEE_unpackCaptionPlanes:
     clx
 M10_00BEF_unpackToken:
@@ -133,10 +135,11 @@ T10_HudBat: ; native sector 3802 + $0E00, 8 rows of 32 BAT words
 .bank 82 slot 0
 .org $0000
 .section "M11_000000_00DB" force
+; Tracks 11-15 start timing at byte 129: four header bytes plus 25 entries of two words and one bank byte.
 T11_PacketHeader:
     .db $54, $32, $0A, $43
-; 같은 인덱스의 VramWords, SourceAddress, SourceBank가 한 셀의 목적지와 원본을 지정한다.
-; VRAM 주소는 워드, CPU 쪽 원본 주소는 바이트 단위다. 표 순서를 바꾸면 세 표를 함께 바꾼다.
+; The same index in VramWords, SourceAddress and SourceBank describes one cell transfer.
+; Destinations are VRAM words and sources are CPU byte addresses. Reorder the three tables together.
 T11_VramWords:
     .dw $7000, $7040, $7080, $70C0, $7640
     .dw $79C0, $7980, $7A40, $7AC0, $7C00
@@ -223,6 +226,7 @@ T11_StageMap_17A6: ; native sector 11710 + $17A6
 .bank 83 slot 0
 .org $0000
 .section "M12_000000_00EF" force
+; The builder can trim unused edge cells here. Adjust SAT X with the crop to keep the ink in place.
 T12_PacketHeader:
     .db $54, $32, $0B, $43
 T12_VramWords:

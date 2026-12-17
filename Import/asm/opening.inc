@@ -1,6 +1,6 @@
-; 오프닝과 Track 18  ·  진입 처리, 화면 갱신, CD 재생 위치
-; 타이틀과 첫 카드의 타일 및 배경 배치표(BAT)는 graphics.insert가 원본 영역에 넣는다.
-; 아래 모듈 18의 주소는 데이터 트랙 내 섹터 2306을 기준으로 한다.
+; Valis Korean v1.0.2 | Track 18 entry, display updates and CD position sampling
+; graphics.insert rebuilds title and opening card assets from the original layout and Import artwork.
+; Module 18 offsets are relative to Track 02 sector 2306.
 
 ; ===== Module 18 / sector 2306 =====
 
@@ -1101,7 +1101,7 @@ T18_TitleGlyphs: .dsb 9*24,0 ; centered first row of Credits_Kor.csv
 .org $0B00
 .section "M18_008B00_0443" force
 M18_08B00:
-; BAT 레코드는 명령 $04, X, Y, 타일 번호 목록, $FF 순이다. 마지막 $FF가 카드 종료를 뜻한다.
+; BAT command $04 takes X, Y and a tile list ending in $FF. A second $FF closes the card.
 T18_PreviousLogo_Bat:
     .db 4, 7, 5
     .db $00, $01, $02, $03, $04, $05, $06, $07, $08, $09, $0A, $0B, $0C, $0D, $0E, $0F, $10, $11, $FF
@@ -1336,7 +1336,7 @@ M18_08F60_uploadTitle:
 .org $1000
 .section "M18_009000_054C" force
 M18_09000:
-; $D000에서 VRAM $7000으로 타일 40개를 보낸다. 타일마다 평면 쌍 8개씩 두 묶음이다.
+; Upload 40 tiles from $D000 to VRAM word $7000. Each tile stores eight row pairs per plane pair.
 T18_TitleTile00:
     .dw $0000, $0000, $0000, $0000, $0000, $0000, $0000, $0000
     .dw $0000, $0000, $0000, $0000, $0000, $0000, $0000, $0000
@@ -1939,7 +1939,7 @@ M18_0A354:
     tii $C395,$508E,$0003
     tii $C398,$50C0,$0003
     rts
-; 진입 중 설치할 IRQ 분기 이미지다. 해제할 때는 nativeIrqEntry의 원래 명령을 사용한다.
+; Install this IRQ branch on entry. Restore the saved nativeIrqEntry instructions on exit.
 M18_0A395_entranceIrqJump:
     jmp $741E
 M18_0A398_entranceFrameCall:
@@ -2202,7 +2202,7 @@ M18_0A5F3_prepareFaceClip:
     sta.w $0000
     rts
 M18_0A60D_faceClipSat:
-    ; 스프라이트 항목은 Y, X, 패턴, 속성 순이다.
+    ; Each SAT entry contains four words in order: Y, X, pattern and attributes.
     .dw $007B, $005D, $0040, $308F
     .dw $007B, $00D8, $0040, $308F
     .dw $00AF, $005D, $0040, $308F
@@ -2226,7 +2226,7 @@ T18_MaskPatterns: ; TIA $C66D -> VRAM $0800, 12 sprites of 4 planes
         .dsw 4,$FFFF ; bottom four rows
         .dsw 48,0
     .endr
-; 스프라이트 10과 11은 원본의 $CB6D와 $CBED에 있는 단색 11행을 쓴다.
+; Sprites 10 and 11 use 11 solid rows from the original data at $CB6D and $CBED.
 .ends
 
 .bank 10 slot 0
@@ -3028,6 +3028,7 @@ M18_0B3C0_project192BeforeDisplay:
 M18_0B700_readCdSchedule:
     dec $DAD6
     beq M18_0B72B_pollDue
+; Use the cached cue state while waiting for the next CD response. Save MPR5 before mapping bank $86.
 M18_0B705_useCachedPosition:
     lda $DADB
     bne M18_0B71F_prepareCached
@@ -3048,8 +3049,8 @@ M18_0B71F_prepareCached:
     tam #$20
     stz $DADC
     bra M18_0B799_updateSchedule
-; MPR5를 저장한 뒤 뱅크 $86에서 자막 번호에 대응하는 항목을 읽는다.
-; $FF는 목록 종료다. 종료 경로와 조회 경로 모두 뱅크 복구를 거쳐야 한다.
+; Save MPR5 and look up the cue in bank $86.
+; $FF ends the list. Both the lookup and end paths must restore the previous bank.
 M18_0B72B_pollDue:
     tma #$20
     pha
@@ -3069,7 +3070,7 @@ M18_0B747_cueExists:
     beq M18_0B751_pollForReply
     stz $DAE0
     bra M18_0B77E_acceptPosition
-; 이미 요청한 위치의 응답을 검사한다. 새 요청을 보내는 경로는 requestPosition이다.
+; Check the pending position response here. Only requestPosition initiates a new poll.
 M18_0B751_pollForReply:
     lda #$01
     sta $DAD6
@@ -3117,6 +3118,7 @@ M18_0B799_updateSchedule:
     inc $DADB
 M18_0B7B0_restoreScheduleIndex:
     ldx $D15F
+; Compare the cue end before testing its start. An end high byte of $FF terminates the schedule.
 M18_0B7B3_findCue:
     lda $A003,x
     cmp #$FF

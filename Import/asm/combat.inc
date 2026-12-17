@@ -1,7 +1,7 @@
-; 전투 스테이지  ·  진입 및 스크롤 보정
-; 모듈 100–107은 스테이지별 패치 위치다. 공통 매크로를 수정할 때는 각 모듈의 고정 길이도 확인한다.
+; Valis Korean v1.0.2 | Combat entry, logical map X and display edge correction
+; Modules 100-107 occupy fixed ranges. Check each expansion when changing a shared macro.
 
-; 진입 시 저장한 MPR6을 복원한다. $4115가 켜져 있을 때만 $4113/$4114를 16비트로 1 증가시킨다.
+; Restore MPR6 from the stack. Increment $4114:$4113 only when $4115 is nonzero.
 .macro EnterStage
     pla
     tam #$40
@@ -13,25 +13,25 @@
 +:
     jmp $425D
 .endm
-
+; Redirect the original five-byte entry sequence without moving the following instruction.
 .macro JumpToStageEntry
     jmp $4100
     nop
     nop
 .endm
 
-; 충돌과 좌우 이동 제한은 모두 MapXLo/Hi를 읽는다. 화면에 표시한 스크롤 보정값과 구분한다.
-; 하위 바이트를 더한 뒤 LDA가 캐리를 보존한다. 호출부의 상위 바이트 계산까지 캐리를 유지한다.
+; Collision and both limits read MapXLo/Hi. The displayed scroll position may already be clamped.
+; LDA preserves the low-byte ADC carry for the caller's high-byte addition.
 .macro ReadCollisionMapX
     lda MapXLo
     adc.b $48
     lda MapXHi
 .endm
 
-; 좌우 한계에서 원래 맵 이동량(목표 - 맵 X)을 구하고 나머지만 플레이어에게 준다.
-; 오른쪽 목표 $0080, 왼쪽 목표 $07FF. 두 경로를 공유해 같은 뱅크에 표시 보정 공간을 확보한다.
+; Move the map by target minus logical X ($4F:$4E). Assign the remaining motion to $2802:$2801.
+; Both targets ($0080 right, $07FF left) share the subtraction to leave room for the edge check.
 .macro ReadLimitMapX
-    ; 우측 한계에서 ZP $48/$49가 $8C00 이상이면 복귀한다. 하위 바이트는 비교하지 않는다.
+    ; At the right limit, reject $49:$48 >= $8C00 using the high byte alone.
     lda.b $49
     cmp #$8C
     bcc +
@@ -39,7 +39,7 @@
 +:
     lda #$80
     ldy #$00
-    ; $6EE1 공통 진입점. A/Y는 목표 하위/상위 바이트다. PLA는 SEC의 캐리를 유지한다.
+    ; Both paths enter at $6EE1 with target low/high in A/Y. PLA preserves the carry set by SEC.
     pha
     lda MapXHi
     and #$07
@@ -65,8 +65,8 @@
     jmp $6FCA
 .endm
 
-; $5362가 이전 버퍼를 BXR에 쓴 뒤 $5376에서 다음 표시값을 준비한다.
-; 9.7 고정소수점 X의 비트 7을 캐리로 넘긴다. $3A40/$3A41과 맵 X는 변경하지 않는다.
+; $5362 commits the previous BXR buffer. Prepare the next display X at $5376.
+; Shift bit 7 of the 9.7 fixed-point low byte into carry. Leave $3A40/$3A41 and map X intact.
 .macro QueueDisplayX
     lda $3A40
     sta $3E4F
@@ -79,8 +79,8 @@
     lda #$FF
     ldy #$07
     jmp $6EE1
-    ; $6F93은 QueueDisplayX에서 진입한다. ROL 후 A = (X >> 7) & $FF.
-    ; $FF는 왼쪽 한 픽셀, $01은 오른쪽 한 픽셀이다. 나머지는 그대로 표시한다.
+    ; QueueDisplayX enters at $6F93. ROL forms (X >> 7) & $FF from the saved carry and high byte.
+    ; Probe only one pixel before ($FF) or after ($01) a 256-pixel boundary.
     sta $3E50
     rol a
     cmp #$FF
@@ -88,7 +88,7 @@
     cmp #$01
     bne ++
 +:
-    ; 오른쪽 열은 $3A53 >> 4, 왼쪽은 그보다 한 열 전이다. $4A43이 X를 4비트로 제한한다.
+    ; Start with column $3A53 >> 4. For the left edge use the preceding column. $4A43 masks X to four bits.
     lda $3A53
     lsr a
     lsr a
@@ -113,7 +113,7 @@
     rts
 .endm
 
-; $4A43은 MPR6을 복원하지만 $49를 사용하므로 IRQ 진입 전 값을 보존한다.
+; $4A43 restores MPR6 but uses $49. Preserve the interrupted code's scratch byte across the lookup.
 .macro ClampMissingPage
     lda.b $49
     pha
@@ -122,8 +122,8 @@
     stx.b $49
     cmp #$00
     bne +
-    ; $6F0F 경로에서 인접 맵이 없을 때만 보정한다. 오른쪽은 내리고 왼쪽은 올려
-    ; 256픽셀 경계에 맞춘다. 유효한 맵 사이의 스크롤은 유지한다.
+    ; At $6F0F, a nonzero adjacent map ID leaves scrolling untouched. For a missing page,
+    ; round the queued X down on the right or up on the left. Never write the clamp back to map X.
     stz $3E4F
     lda $3E50
     and #$01
@@ -133,17 +133,17 @@
     rts
 .endm
 
-; 내부 스테이지 8·11·13 (M104·M106·M107)의 $BA7C~$BA82.
-; 표시 X($3A40/$3A41)는 $0000으로 정렬해도 맵 X는 $07FF에서 시작한다.
-; ASL의 캐리를 보존해 원본 $BA83의 ROL A로 넘긴다. 타일 안의 X가 $0F이면
-; 원본 $BA8E/$BA91이 자동 가로 이동량 $2827/$2828을 지운다.
+; Internal stages 8, 11 and 13 (M104, M106 and M107) replace $BA7C-$BA82.
+; Logical X starts at $07FF even when the displayed X at $3A40/$3A41 is aligned to $0000.
+; Keep the ASL carry for the native ROL A at $BA83. At in-tile X = $0F the original
+; stores at $BA8E/$BA91 clear auto-scroll ($2827/$2828), allowing boss entry to complete.
 .macro ReadAutoScrollStopMapX
     lda MapXLo
     asl a
     lda MapXHi
 .endm
 
-; 모듈 내 바이트 위치와 삽입 방식은 tools/README.md 참조
+; See doc/korean-source-structure-map.md for module ranges and edge checks.
 
 ; ===== Module 100 / sector 11522 =====
 
@@ -614,6 +614,7 @@ M100_07EEA:
 .bank 89 slot 0
 .org $1F00
 .section "M100_007F00_00D9" force
+; The boss uploader patches the tile source and its two ink copies at runtime. Each cell advances by $40 source bytes.
 M100_07F00_BossTransfer:
     sta $BF19
     sty $BF1A
@@ -652,7 +653,7 @@ M100_07F52:
     tii $CDC0,$CDC1,$003F
     rts
     jmp $CDBD
-; VDC 워드 주소와 이에 대응하는 스프라이트 패턴 번호다.
+; VDC word addresses and their corresponding sprite pattern numbers.
 .define BossPatternAddr00 $2680
 .define BossPatternAddr01 $2780
 .define BossPatternAddr02 $2880
