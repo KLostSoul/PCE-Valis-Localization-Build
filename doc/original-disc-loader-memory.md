@@ -17,7 +17,7 @@
 - [51 · program2562 압축 소스의 마지막 읽기](#chapter-51)
 - [53 · 오프닝 압축 소스의 세대별 소비 수명](#chapter-53)
 - [58 · REA 탐색 중단 위치와 원본 실행 계약](#chapter-58)
-- [59 · 코드형 단편25곳과 직접 CD 읽기 대조](#chapter-59)
+- [59 · 코드형 단편 25곳과 직접 CD 읽기 대조](#chapter-59)
 - [66 · 음성 시작 전 글리프를 준비할 수 있는 RAM](#chapter-66)
 - [67 · RAM·VRAM·SAT를 함께 적용하는 표시 단계 계약](#chapter-67)
 - [05 · 원본 실행 코드·장면 자원 추가 분석](#chapter-05)
@@ -178,7 +178,7 @@ RAM 2401 자체는 게임에서 재사용된다. 스테이지 실행 후 그 주
 <a id="chapter-07-전체-섹터-대조"></a>
 ### 전체 섹터 대조
 
-데이터 트랙 전체 12954개 섹터를 부팅 범위, 상주 로더의 프로그램 범위, 활성 VRAM/ADPCM 전송 범위와 대조했다. 전체 범위 대조 결과는 연속 범위 75개로 기록했다. 기존 섹터별 해시와 함께 원본 위치를 추적할 수 있다.
+데이터 트랙 전체 12954개 섹터를 부팅 범위, 상주 로더의 프로그램 범위, 활성 VRAM/ADPCM 전송 범위와 대조했다. 전체 범위 대조 결과는 연속 범위 75개로 기록했다. 원본 위치는 [섹터 주소 계산식](original-cd-image-analysis.md#주소-계산)으로 다시 찾을 수 있다. 빌더는 전체 RAW 트랙에서 섹터마다 앞 16바이트와 뒤 288바이트를 분리해 `track02-sector-framing.bin`에 순서대로 저장한다. [load_track](../tools/extract.py)은 추출한 ISO와 프로그램 영역을 읽어 이 부가 데이터를 다시 붙이고 원본 RAW 해시를 확인한다.
 
 | 항목 | 섹터 수 |
 |---|---:|
@@ -262,7 +262,7 @@ RAM 2401 자체는 게임에서 재사용된다. 스테이지 실행 후 그 주
 <a id="chapter-21-후속-비교의-확장"></a>
 ### 후속 비교의 확장
 
-[59번](#chapter-59)에서 공통 길이를10KB까지 확인하고,665개 레코드의 모든 CD source 읽기와 직접 CD_READ/AD_TRANS/CD_EXEC·IPL·상주 로더 범위를 추가 대조했다.25개5sector 단편과 교집합은0개다. 이21번의8KB 값은 당시 비교 창의 길이와 해시로 보존한다.
+[59번](#chapter-59)에서 공통 길이를 10KB까지 확인하고,665개 레코드의 모든 CD source 읽기와 직접 CD_READ/AD_TRANS/CD_EXEC·IPL·상주 로더 범위를 추가 대조했다.25개 5sector 단편과 교집합은 0개다. 이 21번의 8KB 값은 당시 비교 창의 길이와 해시로 보존한다.
 
 <a id="chapter-25"></a>
 ## 25 · 처리 단계별 RAM 역할과 가변 길이 작업 할당
@@ -339,7 +339,7 @@ selector별 뱅크 쓰기 1,356행은 작은 프로그램의 부분 뱅크 적�
 | 대상 프로그램 | 알려진 전송 범위의 합집합 | 의미 |
 |---|---|---|
 | 1794, 1922, 2050, 2178, 2306, 2434, 2562, 2690, 2818, 3202 | `$2000..$FFFF`, 57,344바이트 | 오프닝·중간 이벤트·크레딧 계열 적재가 상위 VRAM까지 덮어씀 |
-| 게임플레이 8개 | 기본 그래픽과 stage 적재 합집합 `$2000..$FFFF`, 57,344바이트 | 원본 추가 적재52개 포함. HUD·SAT·BAT는 별도 사용 |
+| 게임플레이 8개 | 기본 그래픽과 stage 적재 합집합 `$2000..$FFFF`, 57,344바이트 | 원본 추가 적재 52개 포함. HUD·SAT·BAT는 별도 사용 |
 
 이 표는 시간에 걸친 쓰기 범위의 합집합이다. 모든 패턴이 같은 순간에 살아 있다는 뜻은 아니다. 반대로 합집합 밖이 비었다는 뜻도 아니다. 특히 게임플레이에서 관찰한 `$C000..$FFFF` 후보를 장면 프로그램까지 공통으로 확장할 수 없다. 프로그램별 VRAM 제외 범위.
 
@@ -470,7 +470,7 @@ program2434의 bank-table 읽기 위치 12곳을 역할별로 확인했다. RAM 
 
 예를 들어 bank `$68`은 `$7E70,$7E8C,$8014`의 세 입력이 전체 바이트를 소비한다. `$8014`의 입력은 뱅크 경계를 넘어 `$69`에도 이어진다. `$8017`부터 본체 1,781개 instruction node를 확인했고, bank `$68`의 입력을 다시 쓰는 경로는 없다.
 
-`$8FEF`에는 CD_EXEC($E00F) 명령과sector12676·길이12·목적지CPU4000h 설정이 남아 있다. 그러나 직전 `$8FB4→$8FFB`의 credits는 정상 복귀하지 않으므로 이 CD_EXEC를 정상 본체의 다음 실행이나 확정된 적재 경계로 세면 안 된다. 후속 분석에서는 `$8FB4`에서 본체 추적을 끝내고 credits의 고정 글꼴 bank86·BAT/glyph 소비를 별도 계약으로 적용했다. 위 압축 source bank를 credits가 다시 선택하지 않는다는 결과와, 이후 적재가 실제 언제 발생하는지는 구분한다.
+`$8FEF`에는 CD_EXEC($E00F) 명령과sector12676·길이 12·목적지CPU4000h 설정이 남아 있다. 그러나 직전 `$8FB4→$8FFB`의 credits는 정상 복귀하지 않으므로 이 CD_EXEC를 정상 본체의 다음 실행이나 확정된 적재 경계로 세면 안 된다. 후속 분석에서는 `$8FB4`에서 본체 추적을 끝내고 credits의 고정 글꼴 bank86·BAT/glyph 소비를 별도 계약으로 적용했다. 위 압축 source bank를 credits가 다시 선택하지 않는다는 결과와, 이후 적재가 실제 언제 발생하는지는 구분한다.
 
 <a id="chapter-50-program2050의-구체적-종료-경계"></a>
 ### program2050의 구체적 종료 경계
@@ -522,16 +522,16 @@ IRQ는 내부 F8 RAM의 원본 작업 변수를 계속 사용한다. scene palet
 <a id="chapter-53"></a>
 ## 53 · 오프닝 압축 소스의 세대별 소비 수명
 
-추가 분석. program2306과1922의 압축 소스를 최초 CD 적재 세대와 AD_READ 복구 세대로 나누었다. 소스 구간·후속 읽기·종료 경계.
+추가 분석. program2306과 1922의 압축 소스를 최초 CD 적재 세대와 AD_READ 복구 세대로 나누었다. 소스 구간·후속 읽기·종료 경계.
 
-2306은 bank별 자료 세대25개,1922는28개를 추적했다. 53개 모두 마지막 해제 호출의 복귀 뒤 같은 세대의 압축 소스를 다시 읽는 경로 없이 다음 생산 또는 프로그램 전환 경계까지 연결됐다. 동일 RAM을 다른 세대가 다시 사용하는 경우가 포함된다. 일부 뱅크는 소비가 확인된 부분 바이트 구간만 기록했다.
+2306은 bank별 자료 세대 25개,1922는 28개를 추적했다. 53개 모두 마지막 해제 호출의 복귀 뒤 같은 세대의 압축 소스를 다시 읽는 경로 없이 다음 생산 또는 프로그램 전환 경계까지 연결됐다. 동일 RAM을 다른 세대가 다시 사용하는 경우가 포함된다. 일부 뱅크는 소비가 확인된 부분 바이트 구간만 기록했다.
 
 | 프로그램 | 원본 AD_READ 호출 | 초기 세대 bank68의 마지막 입력 소비 복귀 | 복구 세대 bank68의 마지막 입력 소비 복귀 |
 |---|---|---|---|
 |2306|`$9C61`|`$8B8E`|`$9D72`|
 |1922|`$92BF`|`$8588`|`$9323`|
 
-위 예는 각각8,192바이트 전체가 입력 소비로 설명되는 뱅크다. 초기 소비 뒤 재사용할 수 있지만 AD_READ 전에 임시 소유권을 반환해야 한다. 원본은 bank-table index8을 목적지로 선택하며 mode6·길이FFFF를 요청한다. 분석에서는 index8..15를 복구 쓰기의 보수적 제외 범위로 잡았다.
+위 예는 각각 8,192바이트 전체가 입력 소비로 설명되는 뱅크다. 초기 소비 뒤 재사용할 수 있지만 AD_READ 전에 임시 소유권을 반환해야 한다. 원본은 bank-table index8을 목적지로 선택하며 mode6·길이FFFF를 요청한다. 분석에서는 index8..15를 복구 쓰기의 보수적 제외 범위로 잡았다.
 
 고정 bank-table reader와 LZ의 시작·다음 물리 뱅크 선택을 함께 대조했다. 해제 호출 뒤 원본 본체의 조건 분기 양방향을 따르며, AD_READ 생산자 또는 `$3E00/$3F00` 로더,2306의 `$6BFB` 내장 로더 진입에서 소유권이 바뀐다. helper 호출은 복귀와 별도로 정리한 자료 뱅크 효과를 적용한다.
 
@@ -553,16 +553,16 @@ REA의 `unresolved`를 그대로 보존하고, 각 중단 위치를 원본의 �
 |글꼴의 `JSR $0000`|원본 템플릿의 operand를 설치한 뒤 호출하는 [자기 수정 경로](original-text-font.md#chapter-24)|
 |음향 bank 진입점|bank-table index5가 고르는 물리 bank85의 실제 함수|
 
-2306의 `$C950`은 MPR6=1인 System Card 사설 함수다. firmware bank1 CFG에서 끝까지 해독했으며, 게임의 미확인 bank 함수를 임의로 대입하지 않았다. bank85 `$D9BF` 후속 CFG는15명령과 외부 BIOS `AD_STOP` 호출을 연결한다.
+2306의 `$C950`은 MPR6=1인 System Card 사설 함수다. firmware bank1 CFG에서 끝까지 해독했으며, 게임의 미확인 bank 함수를 임의로 대입하지 않았다. bank85 `$D9BF` 후속 CFG는 15명령과 외부 BIOS `AD_STOP` 호출을 연결한다.
 
 이 분류는 REA의 중단 표식을 없애지 않는다. 원본이 설치하는 값의 출처와 소비 계약을 밝힌 결과이며, 임의로 손상된 RAM까지 포함한 모든 상태의 도달 가능성 증명이 아니다. 특히 간접 대상의 값 집합과 그 대상이 실제 표시 자원을 소비하는 수명은 별도 질문이다.
 
 <a id="chapter-59"></a>
 ## 59 · 코드형 단편25곳과 직접 CD 읽기 대조
 
-기존21번의8KB 비교를 확장했다.25곳 모두 **10,240바이트,5sector가 완전히 동일**하다. 각 signature LBA는128로 나눈 나머지가125이고, `signature-123`을 시작점으로 하는128sector 격자의 마지막5sector에 놓인다. 다음 sector19곳에는 원문 식별자 `HU00BIN`과 byte`1A`가 있다. 이 관측만으로 작성 도구·제작 시기·다른 게임·실행 파일 형식을 단정하지 않는다.
+기존 21번의 8KB 비교를 확장했다.25곳 모두 **10,240바이트,5sector가 완전히 동일**하다. 각 signature LBA는 128로 나눈 나머지가 125이고, `signature-123`을 시작점으로 하는 128sector 격자의 마지막 5sector에 놓인다. 다음 sector19곳에는 원문 식별자 `HU00BIN`과 byte`1A`가 있다. 이 관측만으로 작성 도구·제작 시기·다른 게임·실행 파일 형식을 단정하지 않는다.
 
-665개 원본 레코드의 프로그램 읽기뿐 아니라 flag가 지정한 graphics `CD_READ`와 `AD_TRANS` 범위를 추가로 대조했다. 또한 원본 코드에 인라인된 다음 CD source 범위를 복원했다. LBA와 길이는10진수다.
+665개 원본 레코드의 프로그램 읽기뿐 아니라 flag가 지정한 graphics `CD_READ`와 `AD_TRANS` 범위를 추가로 대조했다. 또한 원본 코드에 인라인된 다음 CD source 범위를 복원했다. LBA와 길이는 10진수다.
 
 | 프로그램 / 호출 | BIOS | LBA | sector 수 |
 |---|---|---:|---:|
@@ -573,18 +573,18 @@ REA의 `unresolved`를 그대로 보존하고, 각 중단 위치를 원본의 �
 |4994 `$7B95`|CD_READ|4866|12|
 |3330 `$7BDE`|AD_TRANS|5250|8|
 |12676 `$85C5`|AD_TRANS|5122|22|
-|3330 `$7E63` 및1794 `$8FEF`|CD_EXEC|12676|12|
+|3330 `$7E63` 및 1794 `$8FEF`|CD_EXEC|12676|12|
 
 BIOS 주소는 `CD_READ=$E009`, `CD_EXEC=$E00F`, `AD_TRANS=$E033`이다. ADPCM에서 RAM으로 읽는 `AD_READ=$E036`과 CD에서 ADPCM으로 전송하는 AD_TRANS를 구분했다. 인라인 매개변수의 shadow 복사도 따라갔다. 1794의 `$8FEF`는 앞선 credits 호출의 정상 비복귀 경로 뒤에 있으므로, 이 표의 바이트 존재를 실제 실행 관측으로 세지 않는다.
 
-IPL의4738부터20sector와 상주 로더3586의1sector도 포함했다. **열거한 모든 읽기 범위와25개5sector 단편의 교집합은0개**다. 따라서 기존의 '직접 CD 읽기를 아직 대조하지 않았다'는 한계를 이 원본 읽기 계약 범위에서 해소했다. 파일을 삭제하거나 패치 공간으로 재사용할 근거는 아니다.
+IPL의 4738부터 20sector와 상주 로더 3586의 1sector도 포함했다. **열거한 모든 읽기 범위와 25개 5sector 단편의 교집합은 0개**다. 따라서 기존의 '직접 CD 읽기를 아직 대조하지 않았다'는 한계를 이 원본 읽기 계약 범위에서 해소했다. 파일을 삭제하거나 패치 공간으로 재사용할 근거는 아니다.
 
 가정한 image base에서 단편을 해독한 REA CFG는 실제 로더가 단편으로 진입했다는 증거와 구분한다. 단편 밖으로 나가는 코드를 가상으로 채우지 않았다.
 
 <a id="chapter-66"></a>
 ## 66 · 음성 시작 전 글리프를 준비할 수 있는 RAM
 
-원본 접근·매핑 대조에서 이벤트9개는 물리 bank `$85` 전체8KB가 원본 소비 경로에서 제외된다.1922는 별도4KB를 사용한다. 모두 원본 `$5000` 진입의 scene 초기화·IRQ 설치 이후, 첫 CDDA 재생 전부터 사용할 수 있는 범위다. 물리 bank와 CPU window 주소를 혼동하지 않는다.
+원본 접근·매핑 대조에서 이벤트 9개는 물리 bank `$85` 전체 8KB가 원본 소비 경로에서 제외된다.1922는 별도 4KB를 사용한다. 모두 원본 `$5000` 진입의 scene 초기화·IRQ 설치 이후, 첫 CDDA 재생 전부터 사용할 수 있는 범위다. 물리 bank와 CPU window 주소를 혼동하지 않는다.
 
 | program sector | 물리 bank | bank 내부 offset | 용량 | 대응 CD payload sector |
 |---:|---|---|---:|---:|
@@ -599,46 +599,46 @@ IPL의4738부터20sector와 상주 로더3586의1sector도 포함했다. **열�
 |2818|`$85`|`$0000..$1FFF`|8192B|2838..2841|
 |3202|`$85`|`$0000..$1FFF`|8192B|3222..3225|
 
-근거는 단순히 `LDA #$85; TAM`이 없다는 검색 결과가 아니다. 모든 native TAM을 literal·bank table·saved mapping·stack restore·현재 mapping·RAM base로 분류했다. 기본 code bank80..84, 고정 복사 그룹, 압축 입력 index8..29와 이어지는 bank, RAM 출력 index, 복구 AD_READ 범위를 함께 대조했다. bank table에85라는 metadata를 저장하는 것과 bank85 payload를 읽는 것도 구분했다.
+근거는 단순히 `LDA #$85; TAM`이 없다는 검색 결과가 아니다. 모든 native TAM을 literal·bank table·saved mapping·stack restore·현재 mapping·RAM base로 분류했다. 기본 code bank80..84, 고정 복사 그룹, 압축 입력 index8..29와 이어지는 bank, RAM 출력 index, 복구 AD_READ 범위를 함께 대조했다. bank table에 85라는 metadata를 저장하는 것과 bank85 payload를 읽는 것도 구분했다.
 
-1922는 `$7ECD/$68C4`의 고정 bank table 읽기로85를 실제 선택한다.85/86은 [68번](original-graphics-video.md#chapter-68)의 화면 효과 작업 공간이므로 보존해야 한다. 대신7D의 원본 압축 입력은 offset `$0000..$07D5`에서 끝난다. `$1000..$1FFF`는 고정 source·RAM 출력·AD_READ 목적지68..6F에도 걸리지 않는다.
+1922는 `$7ECD/$68C4`의 고정 bank table 읽기로 85를 실제 선택한다.85/86은 [68번](original-graphics-video.md#chapter-68)의 화면 효과 작업 공간이므로 보존해야 한다. 대신 7D의 원본 압축 입력은 offset `$0000..$07D5`에서 끝난다. `$1000..$1FFF`는 고정 source·RAM 출력·AD_READ 목적지 68..6F에도 걸리지 않는다.
 
-표의 CD 범위는 현재 프로그램 payload와의 대응이다. 알려진 비프로그램 asset read와의 교집합은 모두0이다.3202의 대응 범위는 과거 형식21-entry 표에 남은 대체 시작3211의 프로그램 범위와도 겹친다. 따라서 이 RAM 재사용 결과를 근거로 대체 CD source까지 안전하게 보존하는 패치가 완성됐다고 주장하지 않는다. CD 바이트는 수정하지 않았다.
+표의 CD 범위는 현재 프로그램 payload와의 대응이다. 알려진 비프로그램 asset read와의 교집합은 모두 0이다.3202의 대응 범위는 과거 형식 21-entry 표에 남은 대체 시작 3211의 프로그램 범위와도 겹친다. 따라서 이 RAM 재사용 결과를 근거로 대체 CD source까지 안전하게 보존하는 패치가 완성됐다고 주장하지 않는다. CD 바이트는 수정하지 않았다.
 
-이벤트 전체128sector 재적재는32개 bank를 덮어쓴다. 새 loader·abort·reset·다음 프로그램으로 넘어갈 때 소유권을 반납하고 글리프를 다시 준비해야 한다. 새 hook은 MPR을 저장·복구해야 한다.
+이벤트 전체 128sector 재적재는 32개 bank를 덮어쓴다. 새 loader·abort·reset·다음 프로그램으로 넘어갈 때 소유권을 반납하고 글리프를 다시 준비해야 한다. 새 hook은 MPR을 저장·복구해야 한다.
 
-보스전은 게임플레이 프로그램 안에서 진행된다. **게임플레이 bank85는 음향 드라이버이므로 위8KB를 적용할 수 없다.** 게임플레이8개 모두는 [49번](original-gameplay-combat.md#chapter-49)의 물리 bank76 offset0000..0DFF3,584B를 원본 HUD 업로드의 마지막 소비 이후 재사용할 수 있다. 뒤의 HUD template·설정·pause 자료는 보존한다. 자막 크기는 캐시 교체와 압축·bitplane 형식에 따라 정할 수 있으며,3584B를 한글 전체 글꼴 크기로 해석하지 않는다.
+보스전은 게임플레이 프로그램 안에서 진행된다. **게임플레이 bank85는 음향 드라이버이므로 위 8KB를 적용할 수 없다.** 게임플레이 8개 모두는 [49번](original-gameplay-combat.md#chapter-49)의 물리 bank76 offset0000..0DFF3,584B를 원본 HUD 업로드의 마지막 소비 이후 재사용할 수 있다. 뒤의 HUD template·설정·pause 자료는 보존한다. 자막 크기는 캐시 교체와 압축·bitplane 형식에 따라 정할 수 있으며,3584B를 한글 전체 글꼴 크기로 해석하지 않는다.
 
-보스 대화의 camera source16KB는 이 문서의 이벤트 bank85와 별개다. 두2E의 소비 종료와 원본 복원 순서는 [69번](original-gameplay-combat.md#chapter-69)에 정리했다.
+보스 대화의 camera source16KB는 이 문서의 이벤트 bank85와 별개다. 두 2E의 소비 종료와 원본 복원 순서는 [69번](original-gameplay-combat.md#chapter-69)에 정리했다.
 
 <a id="chapter-67"></a>
 ## 67 · RAM·VRAM·SAT를 함께 적용하는 표시 단계 계약
 
-원본의 생산·소비 수명에서 얻은 범위다. 명시 구간 대조, 조건부 저주소 범위, [RAM](#chapter-66), [SAT 교체](original-graphics-video.md#chapter-64)를 함께 적용한다. VRAM 주소는 모두 **byte 주소**이며 끝 주소는 포함한다.16×16 4bpp sprite cell은128B다.
+원본의 생산·소비 수명에서 얻은 범위다. 명시 구간 대조, 조건부 저주소 범위, [RAM](#chapter-66), [SAT 교체](original-graphics-video.md#chapter-64)를 함께 적용한다. VRAM 주소는 모두 **byte 주소**이며 끝 주소는 포함한다.16×16 4bpp sprite cell은 128B다.
 
 | 원본 표시 단계 | RAM cache | 원본이 소비·작성하지 않는 VRAM | phase producer가 미작성하는 RAM SAT source index |
 |---|---|---|---|
-|2306 요청 `$9914..$99C0`|bank85의 8KB|1000..17FF와1A00..1F7F:27cell/3456B|8..63,56개|
+|2306 요청 `$9914..$99C0`|bank85의 8KB|1000..17FF와 1A00..1F7F:27cell/3456B|8..63,56개|
 |2562 첫 BG `$7D22..$7DCF`|bank85의 8KB|1A00..1F7F와C000..FFFF:139cell/17792B|35..63,29개|
 |1794 credits 초기 fill 이후|bank85의 8KB|1000..17FF,1A00..1F7F,2000..607F,E600..FFFF:208cell/26624B|0..63,64개|
 | 모드 4 이하 이벤트 9개의 조건부 범위 | 1922는 뱅크 `$7D`의 뒤쪽 4KB, 나머지는 뱅크 `$85`의 8KB | 상속된 BAT 패턴 1개를 제외하면 최소 26셀, 2434는 21셀 | 별도 배정 필요. 2434의 별칭 경로에서는 64개 모두 사용 가능 |
-|보스전 게임플레이|뱅크 `$76`의 HUD 원본 3,584바이트와 camera 2E 소비 뒤 16KiB(복원 조건 적용)|[보스 대화 6곳의 패턴 사용과 복구 경계](original-gameplay-combat.md#chapter-69)|고정 미작성 슬롯0개. BG 방식 또는 native ready 뒤 명시적 병합|
+|보스전 게임플레이|뱅크 `$76`의 HUD 원본 3,584바이트와 camera 2E 소비 뒤 16KiB(복원 조건 적용)|[보스 대화 6곳의 패턴 사용과 복구 경계](original-gameplay-combat.md#chapter-69)|고정 미작성 슬롯 0개. BG 방식 또는 native ready 뒤 명시적 병합|
 
-첫2562 화면은 raw BAT `$7CB7`이 실제 viewport 전체를 덮는다. BG 참조는1FE0의 blank 또는8000..BFFF, 원본 grid는2000..3FFF, animation은4000..7FFF다. 원본 SAT0..26에 animation,27..34에 grid가 들어간다. 이 구간의 다음 그림 준비는 RAM78..7C로 출력되므로 상위C000..FFFF를 아직 쓰지 않는다. 이후 `$7E5A`의40KB 원본 업로드 전에 반납한다. 저주소11cell도 hardware BG-off가 적용될 때까지 보존한다.
+첫 2562 화면은 raw BAT `$7CB7`이 실제 viewport 전체를 덮는다. BG 참조는 1FE0의 blank 또는 8000..BFFF, 원본 grid는 2000..3FFF, animation은 4000..7FFF다. 원본 SAT0..26에 animation,27..34에 grid가 들어간다. 이 구간의 다음 그림 준비는 RAM78..7C로 출력되므로 상위C000..FFFF를 아직 쓰지 않는다. 이후 `$7E5A`의 40KB 원본 업로드 전에 반납한다. 저주소 11cell도 hardware BG-off가 적용될 때까지 보존한다.
 
 표의 마지막 열은 `$5D24` IRQ writer가 쓰지 않는 하드웨어 SAT index가 아니라, 장면 producer가 RAM SAT source에 실제로 채우는 범위다. IRQ writer는 여전히 source `$3800`에서 64개 record를 모두 좌표 변환해 SAT VRAM `$0C00`에 쓴다.
 
-2306은 기존 초기화·stop·clear가 `$9900`에 선행하며 이 object는 RAM SAT source index0부터 최대8entry만 작성한다. source index8..63은 해당 phase에서 producer가 쓰지 않는다. 원본 전체sprite 참조2000..7FFF, 뒤의 그림 쓰기8000이상과 저주소27cell을 분리했다. 다만 `$9914`는 software 표시 요청 주소다. **BG-off shadow가 VBlank를 통해 VDC에 반영된 뒤** 사용하며 `$99C0`에서도 off 요청의 실제 반영까지 유지한다.
+2306은 기존 초기화·stop·clear가 `$9900`에 선행하며 이 object는 RAM SAT source index0부터 최대 8entry만 작성한다. source index8..63은 해당 phase에서 producer가 쓰지 않는다. 원본 전체sprite 참조 2000..7FFF, 뒤의 그림 쓰기 8000이상과 저주소 27cell을 분리했다. 다만 `$9914`는 software 표시 요청 주소다. **BG-off shadow가 VBlank를 통해 VDC에 반영된 뒤** 사용하며 `$99C0`에서도 off 요청의 실제 반영까지 유지한다.
 
-credits는 이전 animation의 마지막83tick을118VBlank로 소진하고 `$8F48`의 clear 뒤480VBlank를 기다린다. 진입은 `$8FB4→$8FFB`이며 뒤의 `$8FBB`는 비복귀 credits 후의 도달하지 않는 코드다. `$9058` fill은4KB가 아니라6400B(byte0000..18FF)를 덮어쓴다. 이때 VRAM SAT의 일부도 임시로 바뀌므로 **fill 완료·BG-off hardware 반영·정상 SAT pipeline의2VBlank 교체 이후** 표의208cell을 사용할 수 있다.
+credits는 이전 animation의 마지막 83tick을 118VBlank로 소진하고 `$8F48`의 clear 뒤 480VBlank를 기다린다. 진입은 `$8FB4→$8FFB`이며 뒤의 `$8FBB`는 비복귀 credits 후의 도달하지 않는 코드다. `$9058` fill은 4KB가 아니라 6400B(byte0000..18FF)를 덮어쓴다. 이때 VRAM SAT의 일부도 임시로 바뀌므로 **fill 완료·BG-off hardware 반영·정상 SAT pipeline의 2VBlank 교체 이후** 표의 208cell을 사용할 수 있다.
 
-원본86개 credits 문자열972glyph를 그대로 따라간 glyph 할당 결과는 byte6080..E5FF다. 초기 word4000에서 glyph마다40h word를 더하고 한 문자열이 끝난 뒤7000이상이면4000을 뺀다. 네 번의 wrap은7280→3280,7040→3040,7140→3140,7300→3300이다. 따라서7000을 쓰기 상한으로 삼거나3000까지의 wrap을 놓치면 여유 공간 계산이 틀린다. 모든 과거 glyph 세대를 credits 종료까지 보존했다.
+원본 86개 credits 문자열 972glyph를 그대로 따라간 glyph 할당 결과는 byte6080..E5FF다. 초기 word4000에서 glyph마다 40h word를 더하고 한 문자열이 끝난 뒤 7000이상이면 4000을 뺀다. 네 번의 wrap은 7280→3280,7040→3040,7140→3140,7300→3300이다. 따라서 7000을 쓰기 상한으로 삼거나 3000까지의 wrap을 놓치면 여유 공간 계산이 틀린다. 모든 과거 glyph 세대를 credits 종료까지 보존했다.
 
-조건부 저주소 범위는 cell32..47과52..62에서 시작한다. mode≤4의 전체 BAT0000..0FFF, SAT source1800..19FF, blank tile1FE0..1FFF를 제외한27cell이다. 공통 초기 fill이 **상속한** RAM2876/2877 값을 사용하므로 fill 전에 이를 확보하고 `cell=(word&07FF)//4`를 제외한다. 상위 tile의 하위 미러 가능성도 이 조건에 포함한다. 새 BAT·sprite·그림 전송·font·1922효과를 대조하면 다른8프로그램은 최소26cell/3328B다.2434는 mapped cell35와 가능한 미러40/42/44/46을 보호한 뒤 inherited word 하나를 제외해 최소21cell/2688B다. 이는 incoming word를00FF로 가정한 결과가 아니다.
+조건부 저주소 범위는 cell32..47과 52..62에서 시작한다. mode≤4의 전체 BAT0000..0FFF, SAT source1800..19FF, blank tile1FE0..1FFF를 제외한 27cell이다. 공통 초기 fill이 **상속한** RAM2876/2877 값을 사용하므로 fill 전에 이를 확보하고 `cell=(word&07FF)//4`를 제외한다. 상위 tile의 하위 미러 가능성도 이 조건에 포함한다. 새 BAT·sprite·그림 전송·font·1922효과를 대조하면 다른 8프로그램은 최소 26cell/3328B다.2434는 mapped cell35와 가능한 미러 40/42/44/46을 보호한 뒤 inherited word 하나를 제외해 최소 21cell/2688B다. 이는 incoming word를 00FF로 가정한 결과가 아니다.
 
-2562는mode5의 BAT 후반4KB가 단일 inherited word로 정리되지 않으므로 이 공통 조건부 범위에서 제외한다.1794는credits `$9058` fill 전에 반납하고 이후 재확립한다. 원본 새 프로그램 적재·abort·reset에서도 반납한다.
+2562는mode5의 BAT 후반 4KB가 단일 inherited word로 정리되지 않으므로 이 공통 조건부 범위에서 제외한다.1794는credits `$9058` fill 전에 반납하고 이후 재확립한다. 원본 새 프로그램 적재·abort·reset에서도 반납한다.
 
-후속 [69번](original-gameplay-combat.md#chapter-69)은 보스 대화6개의 camera2E와 source 마지막 소비, pattern 범위·SAT 소유권, 실제 원본 복원 순서까지 연결한다. [70번](original-graphics-video.md#chapter-70)은2562 전체11표시, [71번](original-graphics-video.md#chapter-71)은 전송 비용과 공용 고정 VBlank 추가 budget0B의 source 반례를 정리한다. 범위·조건은 분석 결과이며 새 글꼴 크기·줄 수·palette·queue를 구현하거나 패치를 설치한 결과는 아니다.
+후속 [69번](original-gameplay-combat.md#chapter-69)은 보스 대화 6개의 camera2E와 source 마지막 소비, pattern 범위·SAT 소유권, 실제 원본 복원 순서까지 연결한다. [70번](original-graphics-video.md#chapter-70)은 2562 전체 11표시, [71번](original-graphics-video.md#chapter-71)은 전송 비용과 공용 고정 VBlank 추가 budget0B의 source 반례를 정리한다. 범위·조건은 분석 결과이며 새 글꼴 크기·줄 수·palette·queue를 구현하거나 패치를 설치한 결과는 아니다.
 
 <a id="chapter-05"></a>
 ## 05 · 원본 실행 코드·장면 자원 추가 분석

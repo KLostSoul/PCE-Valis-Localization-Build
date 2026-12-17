@@ -4,6 +4,8 @@
 
 원본의 타일·팔레트·스프라이트 생성부터 실제 표시까지 연결한다. VRAM의 바이트 주소와 VDC가 받는 워드 주소를 구분해야 한다. 같은 패턴 번호도 장면과 전송 시점에 따라 용도가 달라진다.
 
+[한글판 그래픽 삽입](korean-graphics.md)에서 사용하는 BAT 항목 하나는 2바이트다. VRAM 워드 주소를 덤프의 바이트 오프셋으로 바꿀 때는 2를 곱한다. 예를 들어 23트랙의 가장자리 스프라이트 한 셀은 워드 주소 `$7FC0~$7FFF`, 바이트 범위 `$FF80~$FFFF`의 128바이트를 사용한다. 이 범위는 해당 장면의 백업과 복원 시점까지 함께 확인한다.
+
 ## 세부 항목
 
 - [03 · 문자·글꼴·그래픽](#chapter-03)
@@ -22,13 +24,13 @@
 - [56 · 2434 control43의 실제 캐시 alias](#chapter-56)
 - [57 · 2818의 정적 SAT 생산자](#chapter-57)
 - [60 · animation 외의 정적 SAT 생산 경로](#chapter-60)
-- [61 · 이벤트10개 프로그램의 SAT 생성·보존 경계](#chapter-61)
+- [61 · 이벤트 10개 프로그램의 SAT 생성·보존 경계](#chapter-61)
 - [62 · 생성형 BAT 외의 원본 BG 소비와 VDC 쓰기](#chapter-62)
 - [63 · 화면 크기별 BAT 소유권과 낮은 VRAM의 실제 덮어쓰기](#chapter-63)
 - [64 · SAT RAM에서 화면까지의 교체 경계](#chapter-64)
 - [65 · 이벤트 BG scroll·page 소비 범위](#chapter-65)
 - [68 · 1922 화면 mask 효과와 VRAM 상위 주소](#chapter-68)
-- [70 · 2562 전체11개 표시 구간의 자원 수명](#chapter-70)
+- [70 · 2562 전체 11개 표시 구간의 자원 수명](#chapter-70)
 - [71 · 글리프 전송 시간과 원본 IRQ의 한도](#chapter-71)
 - [88 · 2306 SAT producer·좌표·palette·MPR 정적 연결 감사](#chapter-88)
 
@@ -558,32 +560,32 @@ BIOS $E084도 이름만 보고 보존을 가정하지 않았다. 프로젝트의
 |2306|`$7D0E` /4바이트|18|118|18|
 |1922|`$78BE` /2바이트|29|222|24|
 
-두 parser는 앞부분이 같지만 control 배열을 건너뛰는 곱셈이 다르다. 2306은 `$7DEE`에서4배,1922는 `$799E`에서2배를 적용한다. 캐시는 object당16개 포인터를 만들지만 실제 control이 선택하지 않는 뒤 슬롯은 다른 자료에 걸칠 수 있어 무조건16개를 스프라이트로 해독하지 않았다. 표의 프레임 블록 수는 정적 자료 수이며 실행한 프레임 수가 아니다.
+두 parser는 앞부분이 같지만 control 배열을 건너뛰는 곱셈이 다르다. 2306은 `$7DEE`에서 4배,1922는 `$799E`에서 2배를 적용한다. 캐시는 object당 16개 포인터를 만들지만 실제 control이 선택하지 않는 뒤 슬롯은 다른 자료에 걸칠 수 있어 무조건 16개를 스프라이트로 해독하지 않았다. 표의 프레임 블록 수는 정적 자료 수이며 실행한 프레임 수가 아니다.
 
 2306의 118은 raw frame-catalog block 수이며, 선언된 18개 control stream에는 총 116개의 call-specific frame-slot reference가 기록되어 있다. 이 116개는 모두 런타임에 실행되는 frame이라는 뜻이 아니다: 108개는 도달 확정, `$94E7`의 row 29 duration-zero sentinel 뒤 reference 4개는 도달 불가, `$94F2` object 1의 selector 10–13 reference 4개는 `$95BC` gate-clear 전 cycle 상한이 닫히지 않아 may-reachable다. 118개 집계에는 control reference로 직접 쓰이지 않는 중간 frame-catalog slot 2개도 포함되어 있다. 세부 근거는 [88번 정적 감사](#chapter-88)에 있다.
 
-스프라이트 출력기는 원본 pattern word에 `$297F+2i/$2980+2i`의 오프셋을 더하고 상위값을07로 제한한다. raw geometry의 패턴 번호만으로 VRAM 수명을 결정할 수 없다. 예를 들어1922 `$8619`의 object0은 `$861E/$8623`에서 `$0280` 오프셋을 설정한다. `$8637..$8733` 표시 구간의 선택 프레임은 VRAM byte `$E000..$F3FF`, `$F800..$FBFF`를 읽는다. 이후 `$873F/$8742`에서 오프셋을 지운다. 같은 raw 패턴을 이전 위치에 그대로 있다고 해석하면 틀린다.
+스프라이트 출력기는 원본 pattern word에 `$297F+2i/$2980+2i`의 오프셋을 더하고 상위값을 07로 제한한다. raw geometry의 패턴 번호만으로 VRAM 수명을 결정할 수 없다. 예를 들어 1922 `$8619`의 object0은 `$861E/$8623`에서 `$0280` 오프셋을 설정한다. `$8637..$8733` 표시 구간의 선택 프레임은 VRAM byte `$E000..$F3FF`, `$F800..$FBFF`를 읽는다. 이후 `$873F/$8742`에서 오프셋을 지운다. 같은 raw 패턴을 이전 위치에 그대로 있다고 해석하면 틀린다.
 
 <a id="chapter-48-2306의-구체적-표시-구간"></a>
 ### 2306의 구체적 표시 구간
 
-`$9914`의 SPR on 요청부터 `$99C0`의 화면 off 요청 전까지를 따로 대조했다. 실제 재사용은 BG-off shadow가 VBlank를 통해 VDC에 반영된 뒤에 시작한다. CPU 요청 주소를 순간적인 hardware 해제로 간주하지 않는다. 원본 본체에서 초기화 `$86F1`, 이전 object 정지 `$95C3`, SAT RAM clear `$98F5`, object0 parser `$9900`을 거치지 않고 이 구간에 도달하는 본체 경로는 없다. 초기화 `$A02A→$A033→$58B2`는 네 object의 pattern offset을0으로 지운다. 확인된 이후 직접 offset 설정도 없다. 원본 최대8entry와 SAT8..63의 구분은 [67번](original-disc-loader-memory.md#chapter-67)에 추가했다.
+`$9914`의 SPR on 요청부터 `$99C0`의 화면 off 요청 전까지를 따로 대조했다. 실제 재사용은 BG-off shadow가 VBlank를 통해 VDC에 반영된 뒤에 시작한다. CPU 요청 주소를 순간적인 hardware 해제로 간주하지 않는다. 원본 본체에서 초기화 `$86F1`, 이전 object 정지 `$95C3`, SAT RAM clear `$98F5`, object0 parser `$9900`을 거치지 않고 이 구간에 도달하는 본체 경로는 없다. 초기화 `$A02A→$A033→$58B2`는 네 object의 pattern offset을 0으로 지운다. 확인된 이후 직접 offset 설정도 없다. 원본 최대 8entry와 SAT8..63의 구분은 [67번](original-disc-loader-memory.md#chapter-67)에 추가했다.
 
 이 구간에서 BG는 꺼져 있고 object0의 선택 프레임은 byte `$2000..$7FFF`를 사용한다. 네 LZ 호출 `$992F/$994B/$9967/$9983`은 다음 BG 자료를 byte `$8000..$FFFF`에 준비한다. BAT `$99B1`은 x16,y0,width16,height16으로 낮은 BAT에만 쓴다. `$99BB`에서 object를 정지시키고 `$99C0`에서 화면을 끈다. 시간 대기·palette·scroll과 RAM SAT 좌표 처리는 원본 경로 그대로 포함한다.
 
-원본 screen-size BIOS 호출 A=4의32×64 BAT는 byte `$0000..$0FFF`, SAT source word `$0C00`는 byte `$1800..$19FF`다. blank BG pattern `$00FF`의 byte `$1FE0..$1FFF`까지 보존하면, 위 표시 구간에서 원본 소비자와 겹치지 않는16×16 sprite 정렬 구간은 다음과 같다.
+원본 screen-size BIOS 호출 A=4의 32×64 BAT는 byte `$0000..$0FFF`, SAT source word `$0C00`는 byte `$1800..$19FF`다. blank BG pattern `$00FF`의 byte `$1FE0..$1FFF`까지 보존하면, 위 표시 구간에서 원본 소비자와 겹치지 않는 16×16 sprite 정렬 구간은 다음과 같다.
 
 - byte `$1000..$17FF`:16개 cell,2,048바이트.
 - byte `$1A00..$1F7F`:11개 cell,1,408바이트.
 
-합계27개 cell·3,456바이트다. 이는 해당 원본 구간의 소비 제외 범위이며, 새 자막의 SAT entry·palette·전송 시간은 별도로 설계해야 한다. 다른 표시 구간이나 다른 프로그램으로 무조건 확대하지 않는다.
+합계 27개 cell·3,456바이트다. 이는 해당 원본 구간의 소비 제외 범위이며, 새 자막의 SAT entry·palette·전송 시간은 별도로 설계해야 한다. 다른 표시 구간이나 다른 프로그램으로 무조건 확대하지 않는다.
 
 구간 지배 setup·본체 호출·원본 패턴 범위 증거, 구간 사용 중인 System Card의 screen-size 해독. BIOS 결과는 저장된 firmware 해시에 종속된다. IRQ의 SAT source와 streamed VDC writer는 원본 해독을 함께 적용했다. 새 실행이나 raster 시간 여유를 측정한 결과는 아니다.
 
 <a id="chapter-52"></a>
 ## 52 · 이벤트 10개 프로그램의 원본 VRAM 소비 계약
 
-추가 정적 분석. 동일한 sprite parser 시작 명령을 찾고, control 배열 skip의 실제 shift 횟수를 검사해 오프닝·중간 이벤트·엔딩의10개 프로그램에 자료 해독을 적용했다. 프로그램별 결과, 151개 명시적 parser 입력.
+추가 정적 분석. 동일한 sprite parser 시작 명령을 찾고, control 배열 skip의 실제 shift 횟수를 검사해 오프닝·중간 이벤트·엔딩의 10개 프로그램에 자료 해독을 적용했다. 프로그램별 결과, 151개 명시적 parser 입력.
 
 | program sector | parser | control 크기 | 명시적 parser 호출 | BAT 소비 호출 |
 |---:|---|---:|---:|---:|
@@ -598,60 +600,60 @@ BIOS $E084도 이름만 보고 보존을 가정하지 않았다. 프로젝트의
 |2818|`$7448`|2|0|4|
 |3202|`$74B6`|2|8|5|
 
-합계 parser 호출151개, 해독한 frame block1,063개, BAT 소비122개다. frame block 수는 실행 횟수가 아니다. 2818의 parser 호출0은 스프라이트가 없다는 뜻이 아니다. 원본 `$7FEA` IRQ callback과 별도 SAT 작성 경로를 [33번 분석](original-scene-timing.md#chapter-33)과 함께 적용한다.
+합계 parser 호출 151개, 해독한 frame block1,063개, BAT 소비 122개다. frame block 수는 실행 횟수가 아니다. 2818의 parser 호출 0은 스프라이트가 없다는 뜻이 아니다. 원본 `$7FEA` IRQ callback과 별도 SAT 작성 경로를 [33번 분석](original-scene-timing.md#chapter-33)과 함께 적용한다.
 
-raw geometry의 패턴 합집합은 runtime pattern offset 적용 전 값이다. 특히1922·2434는 명시적 offset 변경이 있어 raw 빈 구간을 공용 VRAM으로 확정할 수 없다. 1794·2050 등에서도 원본 BAT와 문자 렌더러를 함께 보아야 한다.
+raw geometry의 패턴 합집합은 runtime pattern offset 적용 전 값이다. 특히 1922·2434는 명시적 offset 변경이 있어 raw 빈 구간을 공용 VRAM으로 확정할 수 없다. 1794·2050 등에서도 원본 BAT와 문자 렌더러를 함께 보아야 한다.
 
 <a id="chapter-52-엔딩-staff-roll의-낮은-bat-쓰기"></a>
 ### 엔딩 staff roll의 낮은 BAT 쓰기
 
-1794 `$91A6`은 RAM `$2C3E`의128바이트를 IRQ streamed writer로 보낼 준비를 한다. 목적지 `$D0/$D1`는 `$91CA`에서 row×32+x로 만든 VRAM word 주소다. x `$8FF6`은 `$909C`에서0으로 시작한다. `$90A1`이 row `$8FF7`을 `$1C`로 시작하고 `$915B/$915E`가2씩 증가시키며40h 이상이면40h를 뺀다. 따라서 row는0..62의 짝수다. 두 BAT row 분량128바이트는 마지막에도 row62·63에 머물며 byte `$1000` 이후로 넘치지 않는다. row를 임의의0..63 값으로 잡으면 이 경계 판정이 틀린다.
+1794 `$91A6`은 RAM `$2C3E`의 128바이트를 IRQ streamed writer로 보낼 준비를 한다. 목적지 `$D0/$D1`는 `$91CA`에서 row×32+x로 만든 VRAM word 주소다. x `$8FF6`은 `$909C`에서 0으로 시작한다. `$90A1`이 row `$8FF7`을 `$1C`로 시작하고 `$915B/$915E`가 2씩 증가시키며 40h 이상이면 40h를 뺀다. 따라서 row는 0..62의 짝수다. 두 BAT row 분량 128바이트는 마지막에도 row62·63에 머물며 byte `$1000` 이후로 넘치지 않는다. row를 임의의 0..63 값으로 잡으면 이 경계 판정이 틀린다.
 
-staff roll의 glyph pattern 할당 시작은 `$90BD/$90C2`의 VRAM word `$4000`이며 `$912F..$9139`가 상한70h를 검사해40h를 뺀다. BAT row 출력과 glyph pattern 출력을 같은 주소 공간·길이로 혼동하지 않는다. `$6F45/$6F4A` callback은 scroll 좌표를 복사하며 별도의 저주소 패턴 전송을 수행하지 않는다.
+staff roll의 glyph pattern 할당 시작은 `$90BD/$90C2`의 VRAM word `$4000`이며 `$912F..$9139`가 상한 70h를 검사해 40h를 뺀다. BAT row 출력과 glyph pattern 출력을 같은 주소 공간·길이로 혼동하지 않는다. `$6F45/$6F4A` callback은 scroll 좌표를 복사하며 별도의 저주소 패턴 전송을 수행하지 않는다.
 
-이 검사는 glyph마다가 아니라 한 문자열의 출력 뒤에 실행된다. 실제86문자열972glyph를 재현한 결과는word3040..72FF,byte6080..E5FF이며7000을 쓰기 상한으로 쓰면 안 된다. glyph 처리의64word 전송과 네 번의 wrap을 [67번](original-disc-loader-memory.md#chapter-67)에 연결했다.1922의85/86 작업 경로는 글꼴이 아니라 [68번의8단계 mask 효과](#chapter-68)다.
+이 검사는 glyph마다가 아니라 한 문자열의 출력 뒤에 실행된다. 실제 86문자열 972glyph를 재현한 결과는word3040..72FF,byte6080..E5FF이며 7000을 쓰기 상한으로 쓰면 안 된다. glyph 처리의 64word 전송과 네 번의 wrap을 [67번](original-disc-loader-memory.md#chapter-67)에 연결했다.1922의 85/86 작업 경로는 글꼴이 아니라 [68번의 8단계 mask 효과](#chapter-68)다.
 
 <a id="chapter-52-원본-control-값의-명시적-예외"></a>
 ### 원본 control 값의 명시적 예외
 
-2434 `$917A`가 받는 헤더 `$9616`의 control record39에는 원본 주소 `$C481`에서 `43 06`이 들어 있다. 단일 object의16-entry cache 계약으로는 selector43h를 일반 frame으로 펼칠 수 없다. 따라서 선택자 `$43`을 `$03`으로 치환하지 않고 미해결 참조로 분류했다. 그 control의 실제 도달 시간과 cache alias 상태를 적용하기 전에는 이 호출 전체를 근거로 빈 VRAM을 판정하지 않는다. 이 값의 존재만으로 원본 게임 버그라고 판정한 것도 아니다.
+2434 `$917A`가 받는 헤더 `$9616`의 control record39에는 원본 주소 `$C481`에서 `43 06`이 들어 있다. 단일 object의 16-entry cache 계약으로는 selector43h를 일반 frame으로 펼칠 수 없다. 따라서 선택자 `$43`을 `$03`으로 치환하지 않고 미해결 참조로 분류했다. 그 control의 실제 도달 시간과 cache alias 상태를 적용하기 전에는 이 호출 전체를 근거로 빈 VRAM을 판정하지 않는다. 이 값의 존재만으로 원본 게임 버그라고 판정한 것도 아니다.
 
 따라서 이 카탈로그는 알려진 원본 소비자·자료 형식과 예외의 정확한 위치를 제공한다. 모든 표시 순간의 공용 여유 공간을 선언하는 목록이 아니다. 실제 구간에 적용한 소비 제외 범위는 [48번 분석](#chapter-48), 원본 stage 추가 적재는 [54번 분석](#chapter-54)에 있다.
 
-후속 분석에서 control43의 cache alias와 정상 source를 연결했다([56번](#chapter-56),[61번](#chapter-61)). 정적 SAT44곳·grid2곳과 raw BAT34곳·사설 BIOS BAT7곳도 추가했다([60번](#chapter-60),[62번](#chapter-62)). 특히2562는mode5의8KB BAT이므로32×64의4KB 모델을 공통으로 적용할 수 없다([63번](#chapter-63)). 위151/122개는 각각 해당 생산 경로의 수이며 전체 sprite/BG 생산자 수가 아니다.
+후속 분석에서 control43의 cache alias와 정상 source를 연결했다([56번](#chapter-56),[61번](#chapter-61)). 정적 SAT44곳·grid2곳과 raw BAT34곳·사설 BIOS BAT7곳도 추가했다([60번](#chapter-60),[62번](#chapter-62)). 특히 2562는mode5의 8KB BAT이므로 32×64의 4KB 모델을 공통으로 적용할 수 없다([63번](#chapter-63)). 위 151/122개는 각각 해당 생산 경로의 수이며 전체 sprite/BG 생산자 수가 아니다.
 
 <a id="chapter-54"></a>
 ## 54 · 게임플레이 VRAM의 스테이지별 추가 적재
 
-원본 자료 대조. 기본 resident 그래픽 byte `$2000..$BFFF`만으로 소유권을 판단하면 스테이지별 추가 복사52개가 빠진다. 원본 bank76의14개 설정 포인터와4바이트 복사 레코드,목록 끝FF를 ISO에서 다시 읽어 카탈로그와 일치 검사했다.
+원본 자료 대조. 기본 resident 그래픽 byte `$2000..$BFFF`만으로 소유권을 판단하면 스테이지별 추가 복사 52개가 빠진다. 원본 bank76의 14개 설정 포인터와 4바이트 복사 레코드,목록 끝FF를 ISO에서 다시 읽어 카탈로그와 일치 검사했다.
 
-모든14개 stage 설정은 VRAM word `$6000`과 `$7000`에 각각8KB를 복사한다. 바이트 주소는 `$C000..$DFFF`, `$E000..$FFFF`다. 일반 설정의 source bank-table index는24·25이고 stage11·13은28·29다. 이 영역은 실제 스테이지 자료가 적재되는 원본 저장소다.
+모든 14개 stage 설정은 VRAM word `$6000`과 `$7000`에 각각 8KB를 복사한다. 바이트 주소는 `$C000..$DFFF`, `$E000..$FFFF`다. 일반 설정의 source bank-table index는 24·25이고 stage11·13은 28·29다. 이 영역은 실제 스테이지 자료가 적재되는 원본 저장소다.
 
-기본 resident와 stage 적재를 합치면 게임플레이8개 프로그램 모두 byte `$2000..$FFFF`에 원본 쓰기가 있다. 낮은 주소도 BAT, SAT source byte `$1000..$11FF`, HUD pattern byte `$1200..$1FFF`가 사용한다. 쓰기 합집합이 모든 패턴의 동시 생존을 뜻하지는 않는다. 부분 재배치는 해당 stage의 BAT·스프라이트 소비 구간을 적용해야 한다.
+기본 resident와 stage 적재를 합치면 게임플레이 8개 프로그램 모두 byte `$2000..$FFFF`에 원본 쓰기가 있다. 낮은 주소도 BAT, SAT source byte `$1000..$11FF`, HUD pattern byte `$1200..$1FFF`가 사용한다. 쓰기 합집합이 모든 패턴의 동시 생존을 뜻하지는 않는다. 부분 재배치는 해당 stage의 BAT·스프라이트 소비 구간을 적용해야 한다.
 
-원본 레코드 위치·source 해시·목적지52개, 적재 범위 통합 결과. `$C000..$FFFF`를 미사용 공용 영역으로 가정하는 배치는 적용할 수 없다.
+원본 레코드 위치·source 해시·목적지 52개, 적재 범위 통합 결과. `$C000..$FFFF`를 미사용 공용 영역으로 가정하는 배치는 적용할 수 없다.
 
-별도로 [69번](original-gameplay-combat.md#chapter-69)의 camera task15가 두 task2E를 생성해 C000..FFFF를 다시 적재한다. 여섯 보스 대화의2×8KB source는 stage별28/29또는8/9다. 이 전송은 위 초기 stage 복사52개에 포함된 횟수가 아니다. 정상 CDDA120pass 선행 대기 전에2E는32회 복사·33번째 제거로 끝나며, 이후의 source RAM 및 대화 중 소비하지 않는 pattern을 복원 조건 아래 빌릴 수 있다.
+별도로 [69번](original-gameplay-combat.md#chapter-69)의 camera task15가 두 task2E를 생성해 C000..FFFF를 다시 적재한다. 여섯 보스 대화의 2×8KB source는 stage별 28/29또는 8/9다. 이 전송은 위 초기 stage 복사 52개에 포함된 횟수가 아니다. 정상 CDDA120pass 선행 대기 전에 2E는 32회 복사·33번째 제거로 끝나며, 이후의 source RAM 및 대화 중 소비하지 않는 pattern을 복원 조건 아래 빌릴 수 있다.
 
 <a id="chapter-56"></a>
 ## 56 · 2434 control43의 실제 캐시 alias
 
-REA로 원본 `$C481`의 `43 06`을 다시 확인했다. `$591E`는 selector를 `$48`에 저장하고 `$59CC`에서8비트 ASL한 뒤 캐시 주소에 더한다.03h 마스크나43h 전용 종료 분기는 없다.
+REA로 원본 `$C481`의 `43 06`을 다시 확인했다. `$591E`는 selector를 `$48`에 저장하고 `$59CC`에서 8비트 ASL한 뒤 캐시 주소에 더한다.03h 마스크나 43h 전용 종료 분기는 없다.
 
-object0·selector43h의 포인터 읽기는 `$28F4+$86=$297A`다. 이 두 바이트는 object0·object1의 현재 flag다. count 읽기는 `$28B4+$43=$28F7`로, 정상 frame1 포인터의 상위값C5h를197개 element로 해석한다. 헤더의 시작 SAT index0 기준 작성 범위는 RAM `$3800..$3E27`,1,576바이트다. 일반 frame3으로 줄여 해석하면 원본 참조와 다르다.
+object0·selector43h의 포인터 읽기는 `$28F4+$86=$297A`다. 이 두 바이트는 object0·object1의 현재 flag다. count 읽기는 `$28B4+$43=$28F7`로, 정상 frame1 포인터의 상위값C5h를 197개 element로 해석한다. 헤더의 시작 SAT index0 기준 작성 범위는 RAM `$3800..$3E27`,1,576바이트다. 일반 frame3으로 줄여 해석하면 원본 참조와 다르다.
 
-40개 control duration은 모두0이 아니며 뒤에 `00 00` 종단이 있다. `$922C..$9231`은 object0 flag80h가 켜지기를 기다린다. 정상 animation 종단으로 끝나는 경로에서는43h도 종단 앞의 제어로 처리된다. 중간 flag/control 변경 경로는 해당 생산자를 함께 적용해야 한다. 소스 포인터는 현재 flag로 만들어지므로 관계없는 snapshot 값으로 치환하지 않았다. 이 정적 결과를 새 실행에서 화면 이상을 관찰한 결과로 확대하지 않는다.
+40개 control duration은 모두 0이 아니며 뒤에 `00 00` 종단이 있다. `$922C..$9231`은 object0 flag80h가 켜지기를 기다린다. 정상 animation 종단으로 끝나는 경로에서는 43h도 종단 앞의 제어로 처리된다. 중간 flag/control 변경 경로는 해당 생산자를 함께 적용해야 한다. 소스 포인터는 현재 flag로 만들어지므로 관계없는 snapshot 값으로 치환하지 않았다. 이 정적 결과를 새 실행에서 화면 이상을 관찰한 결과로 확대하지 않는다.
 
 제어 레코드를 해독하고 캐시를 참조하는 명령과 캐시 작성 루프를 대조했다.
 
 주소 계산·원본 control·작성 범위. 원본을 변경하지 않았다. 이 alias 경로를 일반 frame 목록에서 빠진 빈 VRAM이라고 해석해서는 안 된다.
 
-후속 정상 경로의 실제 flag 생산자를 연결해source를 `$8101..$8728`로 제한했다. 임의 snapshot 대신 지배점·원본 object1의 정지 값을 적용한 결과다. [source197개와 실제 SAT 앞64개의 참조](#chapter-61), 원본 바이트 근거.
+후속 정상 경로의 실제 flag 생산자를 연결해source를 `$8101..$8728`로 제한했다. 임의 snapshot 대신 지배점·원본 object1의 정지 값을 적용한 결과다. [source197개와 실제 SAT 앞 64개의 참조](#chapter-61), 원본 바이트 근거.
 
 <a id="chapter-57"></a>
 ## 57 · 2818의 정적 SAT 생산자
 
-공통 animation parser 호출0의 실제 원인은 별도 생산자2종이다. `$72C6`은 A의 하위6비트로 본체가 `$807D`로 설정한 포인터 목록을 읽는다. count byte와8바이트 element 목록을 받아 source 좌표에 원본 위치와 원점64/32를 더하고 pattern·attribute는 RAM SAT에 기록한다.
+공통 animation parser 호출 0의 실제 원인은 별도 생산자 2종이다. `$72C6`은 A의 하위 6비트로 본체가 `$807D`로 설정한 포인터 목록을 읽는다. count byte와 8바이트 element 목록을 받아 source 좌표에 원본 위치와 원점 64/32를 더하고 pattern·attribute는 RAM SAT에 기록한다.
 
 | 호출 | 자료 index / 실제 count | SAT 시작 entry |
 |---|---|---:|
@@ -660,46 +662,46 @@ object0·selector43h의 포인터 읽기는 `$28F4+$86=$297A`다. 이 두 바이
 |`$7CA9`|0 /1개|32|
 |`$7F58`|3 /1개|0|
 
-`$7E6A→$7129`는4열×2행의32×64 sprite8개를 RAM `$3800..$383F`에 작성한다. pattern word는VRAM word base2000h를5비트 오른쪽으로 옮긴 뒤 cell offset의 두 배를 더한다. 실제 패턴 소비는 VRAM byte `$4000..$5FFF`,8,192바이트다. 좌표는 x32·64·96·128,y64·128이다.
+`$7E6A→$7129`는 4열×2행의 32×64 sprite8개를 RAM `$3800..$383F`에 작성한다. pattern word는VRAM word base2000h를 5비트 오른쪽으로 옮긴 뒤 cell offset의 두 배를 더한다. 실제 패턴 소비는 VRAM byte `$4000..$5FFF`,8,192바이트다. 좌표는 x32·64·96·128,y64·128이다.
 
-`$7FEA` callback은 BG X 하위값 `$34`를 두 번째 SAT 그룹 X offset `$54`로 복사한다. pattern 생산자가 아니다. 본체의 SAT clear는 `$7D5A,$7F23,$7F81`이다. RAM SAT는 clear/다음 생산에서 대체되며, VDC에 이미 전달한 SAT의 표시 소비는 원본 display shadow가 IRQ에 적용되는 경계까지 보존한다. 화면 크기 BIOS 인자도 `$7B62`의1에서 `$7D1E`의4로 바뀌므로 전체 장면을 같은 BAT 가로 크기로 처리하지 않는다.
+`$7FEA` callback은 BG X 하위값 `$34`를 두 번째 SAT 그룹 X offset `$54`로 복사한다. pattern 생산자가 아니다. 본체의 SAT clear는 `$7D5A,$7F23,$7F81`이다. RAM SAT는 clear/다음 생산에서 대체되며, VDC에 이미 전달한 SAT의 표시 소비는 원본 display shadow가 IRQ에 적용되는 경계까지 보존한다. 화면 크기 BIOS 인자도 `$7B62`의 1에서 `$7D1E`의 4로 바뀌므로 전체 장면을 같은 BAT 가로 크기로 처리하지 않는다.
 
 메타스프라이트의 정적 배치와 격자, 콜백 경로를 함께 대조했다.
 
-정의4개·생산5개·clear3개와 패턴 범위. 여기서는 원본 코드에서 자료가 생성되고 교체되는 조건을 정적으로 분석했다.
+정의 4개·생산 5개·clear3개와 패턴 범위. 여기서는 원본 코드에서 자료가 생성되고 교체되는 조건을 정적으로 분석했다.
 
 <a id="chapter-60"></a>
 ## 60 · animation 외의 정적 SAT 생산 경로
 
-기존151개 animation parser 호출과 별개로, 이벤트10개 프로그램 본체가 정적 metasprite를 직접 SAT에 쓰는 호출42개를 추가로 연결했다. 동일 helper 시작 명령을 찾고, 본체가 설치하는 포인터 목록 주소·상수 selector·count byte·각8바이트 element를 원본에서 복원했다. 모든42개 selector와 포인터를 상수로 연결했으며 source geometry의 실제 패턴 참조를 기록했다.
+기존 151개 animation parser 호출과 별개로, 이벤트 10개 프로그램 본체가 정적 metasprite를 직접 SAT에 쓰는 호출 42개를 추가로 연결했다. 동일 helper 시작 명령을 찾고, 본체가 설치하는 포인터 목록 주소·상수 selector·count byte·각 8바이트 element를 원본에서 복원했다. 모든 42개 selector와 포인터를 상수로 연결했으며 source geometry의 실제 패턴 참조를 기록했다.
 
-프로그램별 호출 수는1794=5,1922=10,2050=7,2178=3,2306=7,2434=1,2562=4,2690=1,2818=4,3202=0이다. 이 정적 helper는 좌표를 보정하지만 animation renderer의 pattern offset을 더하지 않는다. source pattern이 같다는 가정으로 두 생산 경로를 합치지 않았다.
+프로그램별 호출 수는 1794=5,1922=10,2050=7,2178=3,2306=7,2434=1,2562=4,2690=1,2818=4,3202=0이다. 이 정적 helper는 좌표를 보정하지만 animation renderer의 pattern offset을 더하지 않는다. source pattern이 같다는 가정으로 두 생산 경로를 합치지 않았다.
 
-4×2 grid 생산도2818 한 곳뿐이 아니었다. 원본292바이트 helper를 두 JSR target의 relocation까지 일치 검사해2562의 `$7CFB` 호출도 연결했다.
+4×2 grid 생산도 2818 한 곳뿐이 아니었다. 원본 292바이트 helper를 두 JSR target의 relocation까지 일치 검사해 2562의 `$7CFB` 호출도 연결했다.
 
 | 프로그램 / 호출 | 원본 패턴 VRAM byte | RAM SAT 작성 |
 |---|---|---|
 |2562 `$7CFB`|`$2000..$3FFF`|`$38D8..$3917`,8개 entry|
 |2818 `$7E6A`|`$4000..$5FFF`|`$3800..$383F`,8개 entry|
 
-따라서 본체의 알려진 준비 경로는 animation151개,정적 metasprite42개,grid2개다. 실제 표시 수명은 RAM SAT 생산 뒤 IRQ 전송·display shadow·clear와 함께 적용한다. 정적 source 참조의 낮은 주소는42개 모두byte2000h 이상이며, 이를 임의의 새 SAT slot이나 스프라이트 처리 시간 여유로 계산하지 않았다.
+따라서 본체의 알려진 준비 경로는 animation151개,정적 metasprite42개,grid2개다. 실제 표시 수명은 RAM SAT 생산 뒤 IRQ 전송·display shadow·clear와 함께 적용한다. 정적 source 참조의 낮은 주소는 42개 모두byte2000h 이상이며, 이를 임의의 새 SAT slot이나 스프라이트 처리 시간 여유로 계산하지 않았다.
 
 <a id="chapter-60-본체-밖-helper의-추가-호출"></a>
 ### 본체 밖 helper의 추가 호출
 
-전체 canonical CFG의 동일 helper 호출을 다시 대조해2306의 `$A012,$A026` 두 곳을 추가했다. 둘 다 `$9FFB` 안에서 selector5를 작성한다. 본체 `$9DDE`가 이 helper를 부르고, `$9E18→$A07F`의64회 위치 변경 루프에서도 다시 부른다. 패턴 참조는 좌표 변경과 별개로 유지된다. 최종 집계는 **본체42곳+helper2곳=44개 정적 호출 지점**이다. 반복 실행 횟수와 호출 지점 수는 다르다. nested helper REA, [수명 모델](#chapter-61).
+전체 canonical CFG의 동일 helper 호출을 다시 대조해 2306의 `$A012,$A026` 두 곳을 추가했다. 둘 다 `$9FFB` 안에서 selector5를 작성한다. 본체 `$9DDE`가 이 helper를 부르고, `$9E18→$A07F`의 64회 위치 변경 루프에서도 다시 부른다. 패턴 참조는 좌표 변경과 별개로 유지된다. 최종 집계는 **본체 42곳+helper2곳=44개 정적 호출 지점**이다. 반복 실행 횟수와 호출 지점 수는 다르다. nested helper REA, [수명 모델](#chapter-61).
 
 <a id="chapter-61"></a>
 ## 61 · 이벤트10개 프로그램의 SAT 생성·보존 경계
 
-이벤트10개 프로그램의 animation151호출·정적metasprite44호출·grid2호출을 본체와 helper CFG에 연결했다. 조건분기 양쪽을 보존하는 보수적 분석이며 주소순을 실행순으로 해석하지 않는다. 원본 코드의 자원 경계를 분석한 결과다. 새 자막 엔진은 구현하지 않았다.
+이벤트 10개 프로그램의 animation151호출·정적metasprite44호출·grid2호출을 본체와 helper CFG에 연결했다. 조건분기 양쪽을 보존하는 보수적 분석이며 주소순을 실행순으로 해석하지 않는다. 원본 코드의 자원 경계를 분석한 결과다. 새 자막 엔진은 구현하지 않았다.
 
 <a id="chapter-61-생성과-보존의-차이"></a>
 ### 생성과 보존의 차이
 
-animation parser는 해당 object의 활성 입력을 교체한다. 이전에 RAM SAT에 쓴 다른 entry를 모두 지우지는 않는다. stop helper는4개 object의 flags에80h를 OR하고 animation gate를 끈다. 마지막 SAT geometry는 그대로 남는다. 따라서 stop을 패턴 소비 종료로 계산하지 않았다.
+animation parser는 해당 object의 활성 입력을 교체한다. 이전에 RAM SAT에 쓴 다른 entry를 모두 지우지는 않는다. stop helper는 4개 object의 flags에 80h를 OR하고 animation gate를 끈다. 마지막 SAT geometry는 그대로 남는다. 따라서 stop을 패턴 소비 종료로 계산하지 않았다.
 
-clear helper는 별도다. 예를 들어2818 `$724D..$7271`의 루프는2회×256회×2바이트를 지워 **RAM `$3800..$3BFF`,1,024바이트**를 초기화한다.512바이트 SAT 외에 저장 BG palette `$3A00..$3BFF`도 포함하므로 이 호출을 palette 저장 수명과 분리해 사용하면 안 된다. 현재 palette 버퍼를 지운다는 뜻은 아니다. 다른9개 프로그램은 동일 원문 helper를 재배치해 사용한다.
+clear helper는 별도다. 예를 들어 2818 `$724D..$7271`의 루프는 2회×256회×2바이트를 지워 **RAM `$3800..$3BFF`,1,024바이트**를 초기화한다.512바이트 SAT 외에 저장 BG palette `$3A00..$3BFF`도 포함하므로 이 호출을 palette 저장 수명과 분리해 사용하면 안 된다. 현재 palette 버퍼를 지운다는 뜻은 아니다. 다른 9개 프로그램은 동일 원문 helper를 재배치해 사용한다.
 
 정적 metasprite와 grid의 부분 쓰기는 다른 entry를 소멸시킨다고 가정하지 않았다. 활성 animation은 main 명령 사이 IRQ에서 다시 SAT를 쓸 수 있으므로, clear 뒤에도 활성 source가 있으면 소비 집합에 남긴다. literal pattern offset은 animation geometry에 적용하고 정적 template에는 더하지 않았다.
 
@@ -728,23 +730,23 @@ F3의 BG/Sprite bit는 하드웨어에 요청하는 shadow다. 실제 출력에�
 |2818|36|3|
 |3202|67|8|
 
-1794의 비복귀 credits 호출 이후 바이트를 본체의 정상 후속 실행으로 연결하지 않았다. credits 자체의 glyph/BAT 소비는52번의 원본 staff-roll 경계가 별도로 적용된다. 호출된 초기화 wrapper 안의 reset·clear는 실제 호출 순서로 반영하므로 표의 본체 clear 수 외에 초기화 clear도 존재한다.
+1794의 비복귀 credits 호출 이후 바이트를 본체의 정상 후속 실행으로 연결하지 않았다. credits 자체의 glyph/BAT 소비는 52번의 원본 staff-roll 경계가 별도로 적용된다. 호출된 초기화 wrapper 안의 reset·clear는 실제 호출 순서로 반영하므로 표의 본체 clear 수 외에 초기화 clear도 존재한다.
 
 <a id="chapter-61-control43의-실제-source-범위"></a>
 ### control43의 실제 source 범위
 
-2434의 `$8E44`는object1 flags=1을 설치하고, `$8F07→$76AF`는80h를 OR한다. 이후 `$917A`까지object1을 다시 설치하지 않는다. 이 두 호출은 `$917A`에 도달하는 본체 경로의 지배점이다. object0은 `$917A`에서flags=1을 받고, 원본 활성 검사를 통과해control43을 처리할 때도그 값이어야 한다. 따라서 정상 경로의 cache alias 포인터는 **`$297A/$297B=01 81→$8101`**이다. offset도 앞선 원본 STZ로0이다.
+2434의 `$8E44`는object1 flags=1을 설치하고, `$8F07→$76AF`는 80h를 OR한다. 이후 `$917A`까지object1을 다시 설치하지 않는다. 이 두 호출은 `$917A`에 도달하는 본체 경로의 지배점이다. object0은 `$917A`에서flags=1을 받고, 원본 활성 검사를 통과해control43을 처리할 때도그 값이어야 한다. 따라서 정상 경로의 cache alias 포인터는 **`$297A/$297B=01 81→$8101`**이다. offset도 앞선 원본 STZ로 0이다.
 
-count alias는197이다. 원본 코드는 source`$8101..$8728`에서197개 geometry를 읽어RAM`$3800..$3E27`에 쓴다. 원본 IRQ의 실제 SAT 입력은 앞64개다. 이64개 source는 설치64KB VRAM 안의 고유96개16×16 cell과 범위 밖의 고유106개native cell index를 참조한다. 실제 낮은8KB의mapped cell은16..23과35다. 상위 주소를 낮은 주소로 wrap하던 계산을 수정했다([68번](#chapter-68)). 좌표·attribute·표시 gate에 따른 실제 가시성과는 구분한다.
+count alias는 197이다. 원본 코드는 source`$8101..$8728`에서 197개 geometry를 읽어RAM`$3800..$3E27`에 쓴다. 원본 IRQ의 실제 SAT 입력은 앞 64개다. 이 64개 source는 설치 64KB VRAM 안의 고유 96개 16×16 cell과 범위 밖의 고유 106개native cell index를 참조한다. 실제 낮은 8KB의mapped cell은 16..23과 35다. 상위 주소를 낮은 주소로 wrap하던 계산을 수정했다([68번](#chapter-68)). 좌표·attribute·표시 gate에 따른 실제 가시성과는 구분한다.
 
 따라서 이 예외를 '임의 포인터라 분석 불가'나 '빈 패턴 집합'으로 남길 필요가 없어졌다. 원본 cache alias와 정상 경로 source를 모두 보존한다. 다른 경로나 RAM 편집으로 오브젝트 플래그가 바뀌면 이 source 경계는 재검토해야 한다. 원본 bytes·지배점 검사·197개 element.
 
-공통진입 `$5021`이 부르는 원본 초기화에서clear를 거치지 않고 정상복귀하는 경로는10개 모두없다. 따라서 본체 진입의RAM SAT는 초기화된 상태로 추적한다. 이것을 호출자VDC 내부SAT가 이미 교체됐다는 주장과 구분한다. 추가BG소비41곳과화면크기별실제BAT목적지도같은호출지점에연결했다([62번](#chapter-62),[63번](#chapter-63)).
+공통진입 `$5021`이 부르는 원본 초기화에서clear를 거치지 않고 정상복귀하는 경로는 10개 모두없다. 따라서 본체 진입의RAM SAT는 초기화된 상태로 추적한다. 이것을 호출자VDC 내부SAT가 이미 교체됐다는 주장과 구분한다. 추가BG소비 41곳과화면크기별실제BAT목적지도같은호출지점에연결했다([62번](#chapter-62),[63번](#chapter-63)).
 
 <a id="chapter-62"></a>
 ## 62 · 생성형 BAT 외의 원본 BG 소비와 VDC 쓰기
 
-122개16×16 BAT 생성 호출 외에 **raw BAT 복사34곳과 System Card 사설 BAT 작성7곳**을 추가로 연결했다. 원본 VDC data port 쓰기를 함수별로 대조하면서 확인한 서로 다른 생산 경로다. BAT 워드가 참조하는 패턴과 BAT 자체를 쓰는 코드는 구분한다.
+122개 16×16 BAT 생성 호출 외에 **raw BAT 복사 34곳과 System Card 사설 BAT 작성 7곳**을 추가로 연결했다. 원본 VDC data port 쓰기를 함수별로 대조하면서 확인한 서로 다른 생산 경로다. BAT 워드가 참조하는 패턴과 BAT 자체를 쓰는 코드는 구분한다.
 
 | 프로그램 | raw BAT 복사 | 사설 BIOS BAT |
 |---:|---:|---:|
@@ -762,7 +764,7 @@ count alias는197이다. 원본 코드는 source`$8101..$8728`에서197개 geome
 <a id="chapter-62-raw-bat-자료"></a>
 ### raw BAT 자료
 
-기본2306의 `$5606`은 bank-table index30의 물리bank7E를 MPR6에 매핑한다. 호출자가 `$04/$05`로 지정한 source의 첫2바이트는 폭·높이다. 뒤에는 실제16비트 BAT word가 들어 있으며, packed palette nibble 자료와 형식이 다르다. 행마다 `$2870`의 BAT 폭만큼 목적지 word주소를 옮긴다. `$7894`는 원본 x/y와 현재 BAT 폭으로 시작 주소를 준비한다. REA 원문.
+기본 2306의 `$5606`은 bank-table index30의 물리bank7E를 MPR6에 매핑한다. 호출자가 `$04/$05`로 지정한 source의 첫 2바이트는 폭·높이다. 뒤에는 실제 16비트 BAT word가 들어 있으며, packed palette nibble 자료와 형식이 다르다. 행마다 `$2870`의 BAT 폭만큼 목적지 word주소를 옮긴다. `$7894`는 원본 x/y와 현재 BAT 폭으로 시작 주소를 준비한다. REA 원문.
 
 34개 호출의 source 포인터·폭·높이·BAT word를 bank7E의 원본 바이트로 복원했다. 모든 source는 해당 뱅크 안에 끝난다. 패턴 소비는VRAM byte2000h 이상이며,2562 `$7CB7`만 blank pattern00FF의byte1FE0h..1FFFh를 함께 참조한다. x/y는 원본 호출자 값이며, 최종 표시 좌표나 scroll 위상을 임의로 붙이지 않았다.
 
@@ -771,19 +773,19 @@ count alias는197이다. 원본 코드는 source`$8101..$8728`에서197개 geome
 
 2306 `$587A`는 MPR6=1을 설치하고 `$C950`을 호출한다. 이 사설 함수는 압축 해제나 glyph 적재 함수가 아니다. 표의 `header,x,y,문자byte...,FF`를 읽어 BAT word의 상위값을`header+3`,하위값을문자byte로 작성하고, 다음 header의FF에서 종료한다. `$C922`의 BAT 시작word주소는 `(y<<5)|(x&3F)`다. 게임 wrapper REA, firmware CFG.
 
-7개 호출의 표를 실제로 해독했다. 이 입력들의 pattern 소비는byteE000h 이상이며 BAT 쓰기는byte1000h 미만이다. 표의 값은 이미 배치된 그림 pattern을 선택하므로, 이를 새 Shift-JIS 폰트 호출로 분류하지 않는다. `$8B36`의 F8/F9 설정은 직전 SAT clear 호출 앞에 있다. source가 같은 clear helper의 쓰기 범위04/05·3800h..3BFFh에 F8/F9가 없다는 계약을 적용해 연결했다.
+7개 호출의 표를 실제로 해독했다. 이 입력들의 pattern 소비는byteE000h 이상이며 BAT 쓰기는byte1000h 미만이다. 표의 값은 이미 배치된 그림 pattern을 선택하므로, 이를 새 Shift-JIS 폰트 호출로 분류하지 않는다. `$8B36`의 F8/F9 설정은 직전 SAT clear 호출 앞에 있다. source가 같은 clear helper의 쓰기 범위 04/05·3800h..3BFFh에 F8/F9가 없다는 계약을 적용해 연결했다.
 
 <a id="chapter-62-pattern-쓰기와-register-쓰기의-구분"></a>
 ### pattern 쓰기와 register 쓰기의 구분
 
-VDC data port `$0002/$0003`에 쓴다는 사실만으로 VRAM 비트맵 쓰기라고 판정하지 않았다.2306 `$8177,$81BC,$8201,$82D9`는 register0Ah..0Dh의 화면 timing 값을 바꾼다. 세 설정 원문, 추가 설정 원문. 초기 표도 register05h,06h,07h,08h,09h,0Ah..0Fh,13h를 설치하며 마지막13h 값은SAT source word0C00h다. 초기 VDC 표 소비.
+VDC data port `$0002/$0003`에 쓴다는 사실만으로 VRAM 비트맵 쓰기라고 판정하지 않았다.2306 `$8177,$81BC,$8201,$82D9`는 register0Ah..0Dh의 화면 timing 값을 바꾼다. 세 설정 원문, 추가 설정 원문. 초기 표도 register05h,06h,07h,08h,09h,0Ah..0Fh,13h를 설치하며 마지막 13h 값은SAT source word0C00h다. 초기 VDC 표 소비.
 
-BG pattern 주소의 소유권, BAT에 남은 참조, scroll로 선택하는 page, 실제 display bit 적용 시점은 다른 상태다. 특히 전체 BAT가 아닌 일부 행만 blank로 채우는 호출 뒤에 나머지 행도 함께 지워졌다고 계산하면 안 된다. 이번 자료는41개 추가 생산자의 정확한 source와 출력 계약이며, 이를 시간별 표시 페이지 분석에서 사용한다.
+BG pattern 주소의 소유권, BAT에 남은 참조, scroll로 선택하는 page, 실제 display bit 적용 시점은 다른 상태다. 특히 전체 BAT가 아닌 일부 행만 blank로 채우는 호출 뒤에 나머지 행도 함께 지워졌다고 계산하면 안 된다. 이번 자료는 41개 추가 생산자의 정확한 source와 출력 계약이며, 이를 시간별 표시 페이지 분석에서 사용한다.
 
 <a id="chapter-63"></a>
 ## 63 · 화면 크기별 BAT 소유권과 낮은 VRAM의 실제 덮어쓰기
 
-10개 이벤트의 `EX_SCRSIZ($E069)` 인자를 본체 CFG에서 전파했다. 원본 firmware는 `A&7`을4비트 왼쪽으로 옮겨MWR register09h의bit4..6에 넣는다. REA firmware CFG는 한도 도달·미해결 대상 없이 끝났다. Hu7 CD System BIOS 설명서의 EX_SCRSIZ 절과 대조했다.
+10개 이벤트의 `EX_SCRSIZ($E069)` 인자를 본체 CFG에서 전파했다. 원본 firmware는 `A&7`을 4비트 왼쪽으로 옮겨MWR register09h의bit4..6에 넣는다. REA firmware CFG는 한도 도달·미해결 대상 없이 끝났다. Hu7 CD System BIOS 설명서의 EX_SCRSIZ 절과 대조했다.
 
 | 프로그램 | 호출 / mode | BAT 셀 | 할당 byte |
 |---|---|---|---:|
@@ -798,28 +800,28 @@ BG pattern 주소의 소유권, BAT에 남은 참조, scroll로 선택하는 pag
 |2818|`$7B62` /1,`$7D1E` /4|64×32→32×64|4096→4096|
 |3202|`$7BD3` /4|32×64|4096|
 
-2818은 할당 byte가 같아도 행 stride가64→32word로 바뀐다.2562는byte0000h..1FFFh 전체가BAT 주소 공간이다. 다른 이벤트의4KB BAT를 그대로 적용하면 안 된다.
+2818은 할당 byte가 같아도 행 stride가 64→32word로 바뀐다.2562는byte0000h..1FFFh 전체가BAT 주소 공간이다. 다른 이벤트의 4KB BAT를 그대로 적용하면 안 된다.
 
 <a id="chapter-63-2562가-실제로-덮어쓰는-구간"></a>
 ### 2562가 실제로 덮어쓰는 구간
 
-`$7CB7`의 raw BAT는x0,y0,폭16,높이48이고, `$7CCC`는x32,y0,폭28,높이46이다. 실제64word 행 stride를 적용하면 두 호출은VRAM byte1000h..17FFh 중 **1,296바이트**를 쓴다.1000h,1080h,…,1780h의16개16×16 sprite 정렬 cell 모두 쓰기와 겹친다.
+`$7CB7`의 raw BAT는x0,y0,폭 16,높이 48이고, `$7CCC`는x32,y0,폭 28,높이 46이다. 실제 64word 행 stride를 적용하면 두 호출은VRAM byte1000h..17FFh 중 **1,296바이트**를 쓴다.1000h,1080h,…,1780h의 16개 16×16 sprite 정렬 cell 모두 쓰기와 겹친다.
 
-따라서2306의 특정 구간에서 찾은27cell 중 첫16cell을2562에도 그대로 사용할 수 없다. 나머지1A00h..1F7Fh는 이 두 호출의 실제 쓰기와는 겹치지 않지만, mode5의BAT 할당 안이다. 쓰기가 없다는 이유만으로 현재 scroll/page의 표시 소비도 없다고 판단하지 않는다. 원본의 '할당 주소', '실제 쓴 주소', '현재 표시하는 셀'을 구분한다.
+따라서 2306의 특정 구간에서 찾은 27cell 중 첫 16cell을 2562에도 그대로 사용할 수 없다. 나머지 1A00h..1F7Fh는 이 두 호출의 실제 쓰기와는 겹치지 않지만, mode5의BAT 할당 안이다. 쓰기가 없다는 이유만으로 현재 scroll/page의 표시 소비도 없다고 판단하지 않는다. 원본의 '할당 주소', '실제 쓴 주소', '현재 표시하는 셀'을 구분한다.
 
-2434에는 별도로control43의 첫64개 SAT entry가낮은VRAM pattern을 참조하는 예외가 있다. 이것도 일반 animation source의최소주소만 조사해서는 빠진다. [source 경계와 참조](#chapter-61).
+2434에는 별도로control43의 첫 64개 SAT entry가낮은VRAM pattern을 참조하는 예외가 있다. 이것도 일반 animation source의최소주소만 조사해서는 빠진다. [source 경계와 참조](#chapter-61).
 
 <a id="chapter-63-부분-fill의-경계"></a>
 ### 부분 fill의 경계
 
-원본 fill helper의D0/D1 시작word주소와D4/D5 word수를 모든 호출에서 복원했다. 예를 들어2562의초기공통fill은0부터800h word,4KB를 쓰지만 본체 초기화의fill은0부터400h word,2KB만 쓴다. 나머지BAT 행이 함께 초기화됐다고 계산하지 않았다. 모든 호출의 직접 매개변수는 알려진 원본 명령에 연결되며 기본값0을 임의로 넣지 않았다.
+원본 fill helper의D0/D1 시작word주소와D4/D5 word수를 모든 호출에서 복원했다. 예를 들어 2562의초기공통fill은 0부터 800h word,4KB를 쓰지만 본체 초기화의fill은 0부터 400h word,2KB만 쓴다. 나머지BAT 행이 함께 초기화됐다고 계산하지 않았다. 모든 호출의 직접 매개변수는 알려진 원본 명령에 연결되며 기본값 0을 임의로 넣지 않았다.
 
 <a id="chapter-63-자원-판정"></a>
 ### 자원 판정
 
-오프닝·중간 이벤트·엔딩에서 공용으로 보장되는27cell이라는 결론은 성립하지 않는다.2306 `$9914..$99C0`의27cell 결과는 해당 표시 구간에 한정해 유지한다. 게임플레이·보스 대화는54번의 별도BAT·SAT·패턴 소유권을 적용한다. 자막 엔진을 만들 때에는 원본 프로그램과 표시 단계에 따른 배치가 필요하며, 한 화면의 빈 부분을 모든 장면에 고정 배정할 수 없다.
+오프닝·중간 이벤트·엔딩에서 공용으로 보장되는 27cell이라는 결론은 성립하지 않는다.2306 `$9914..$99C0`의 27cell 결과는 해당 표시 구간에 한정해 유지한다. 게임플레이·보스 대화는 54번의 별도BAT·SAT·패턴 소유권을 적용한다. 자막 엔진을 만들 때에는 원본 프로그램과 표시 단계에 따른 배치가 필요하며, 한 화면의 빈 부분을 모든 장면에 고정 배정할 수 없다.
 
-후속 [65번](#chapter-65)에서 전체151개BG 표시 세대와2562의11개 실제 viewport 구간을 연결했다. [67번](original-disc-loader-memory.md#chapter-67)은2562 첫 표시의139cell과,mode≤4이벤트9개의 inherited BAT pattern 하나를 제외하는 조건부21/26cell 계약을 분리한다. 조건 없는27cell 공용 배정으로 해석하지 않는다.
+후속 [65번](#chapter-65)에서 전체 151개BG 표시 세대와 2562의 11개 실제 viewport 구간을 연결했다. [67번](original-disc-loader-memory.md#chapter-67)은 2562 첫 표시의 139cell과,mode≤4이벤트 9개의 inherited BAT pattern 하나를 제외하는 조건부 21/26cell 계약을 분리한다. 조건 없는 27cell 공용 배정으로 해석하지 않는다.
 
 <a id="chapter-64"></a>
 ## 64 · SAT RAM에서 화면까지의 교체 경계
@@ -832,7 +834,7 @@ BG pattern 주소의 소유권, BAT에 남은 참조, scroll로 선택하는 pag
 
 원본 업로드 경로가 실제로 실행되어 절대주소 port store 512개를 모두 수행하는 경우, 그 구간은 최소 2,048 CPU cycle이다. 가장 빠른 CPU·가장 느린 VDC 비율에서도 1,536 VDC clock 이상이며, 보존한 Mednafen 모델의 SAT DMA 1,024 clock보다 길다. 이 비교는 해당 writer 경로가 실행된 경우에 한한 하한이다. `$2439=1` IRQ 분기는 writer를 우회할 수 있고, `$65/$64` gate도 writer를 생략할 수 있으므로 이를 모든 VBlank 또는 현재 2306 subtitle adapter의 일반적인 SATB 완료 보장으로 쓰지 않는다. 이는 매뉴얼·원본 명령·에뮬레이터 소스의 경계 분석이며 새 실행 측정값은 아니다.
 
-`$2439/$243A/$2065/$2064`를 returning callee까지 전파해 기존1,308개 수명 지점을 연결했다. 본체의 활성2VBlank 이상 대기는100곳이다. 별도 nested wait는1794 credits `$9146`의600회, 2306 helper `$A09A`의5회이며,2434 `$93E6`의1회는 단독으로 교체 완료를 보장하지 않는다.2690 `$805B/$8066/$8071`은 `$2064=0`인 임시 차단 구간이다. 초기 진입의 미설정 값과 비동기 abort는 완료된 정상 경로로 합치지 않았다.
+`$2439/$243A/$2065/$2064`를 returning callee까지 전파해 기존 1,308개 수명 지점을 연결했다. 본체의 활성 2VBlank 이상 대기는 100곳이다. 별도 nested wait는 1794 credits `$9146`의 600회, 2306 helper `$A09A`의 5회이며,2434 `$93E6`의 1회는 단독으로 교체 완료를 보장하지 않는다.2690 `$805B/$8066/$8071`은 `$2064=0`인 임시 차단 구간이다. 초기 진입의 미설정 값과 비동기 abort는 완료된 정상 경로로 합치지 않았다.
 
 일반 `$22D2` 대기는 모든 VDC IRQ에서 flag가 먼저 지워진다. raster뿐 아니라 DCR `$11`이 허용한 SAT DMA 완료 IRQ도 포함한다. 이를 VBlank 횟수로 세지 않는다.
 
@@ -843,14 +845,14 @@ BG pattern 주소의 소유권, BAT에 남은 참조, scroll로 선택하는 pag
 3. 본체 `$42F7→$52D0`가 ready SAT를 VRAM byte `$1000..$11FF`에 업로드한다. 반환 명령은 `$5305`다. 이 업로드는 IRQ 내부가 아니다.
 4. 뒤따르는 VBlank DMA가 내부 SATB를 교체한다.
 
-게임플레이는 프레임 지연·pause·전환을 포함하므로 작업 SAT 작성부터 고정2프레임이라고 가정하지 않는다. 실제 ready 생성→업로드 완료→다음 DMA 경계를 사용한다. ready 전송 REA, 본체 순서 REA.
+게임플레이는 프레임 지연·pause·전환을 포함하므로 작업 SAT 작성부터 고정 2프레임이라고 가정하지 않는다. 실제 ready 생성→업로드 완료→다음 DMA 경계를 사용한다. ready 전송 REA, 본체 순서 REA.
 
 새 자막 엔진은 원본 SAT 작성 뒤에 자막 entry를 병합하고 이 전송 순서를 보존해야 한다. 빈 pattern 메모리와 빈 SAT entry는 별개다. animation stop은 최종 geometry를 지우지 않으며 RAM clear도 내부 SATB를 즉시 지우지 않는다.
 
 <a id="chapter-65"></a>
 ## 65 · 이벤트 BG scroll·page 소비 범위
 
-10개 프로그램 분석은 BG-on 요청으로 시작하는151개 표시 세대에 X/Y 직접 쓰기, 정수·소수 이동, shake, callback과 BIOS mode를 연결한다. 기존 parser151호출과 같은 숫자지만 서로 다른 집계다.
+10개 프로그램 분석은 BG-on 요청으로 시작하는 151개 표시 세대에 X/Y 직접 쓰기, 정수·소수 이동, shake, callback과 BIOS mode를 연결한다. 기존 parser151호출과 같은 숫자지만 서로 다른 집계다.
 
 | program sector | BG 표시 세대 | 이동 설정 호출 |
 |---:|---:|---:|
@@ -865,51 +867,51 @@ BG pattern 주소의 소유권, BAT에 남은 참조, scroll로 선택하는 pag
 |2818|4|1|
 |3202|8|0|
 
-1794의 비복귀 credits는 별도 원본 계약으로 적용한다. 분기·일반 이동은 modular orbit의 보수적 합집합을 사용한다. 이는 실제 한 번의 플레이에서 모든 값이 나타났다는 뜻이 아니다. 소수 이동의 첫 갱신 전9bit X,1922 callback의 Y0/128/256, 이전 hardware shadow를 보존한다. 초기 BAT fill의 `$2876/$2877`도 미정 입력 그대로 남긴다.
+1794의 비복귀 credits는 별도 원본 계약으로 적용한다. 분기·일반 이동은 modular orbit의 보수적 합집합을 사용한다. 이는 실제 한 번의 플레이에서 모든 값이 나타났다는 뜻이 아니다. 소수 이동의 첫 갱신 전 9bit X,1922 callback의 Y0/128/256, 이전 hardware shadow를 보존한다. 초기 BAT fill의 `$2876/$2877`도 미정 입력 그대로 남긴다.
 
-mode로 결정되는 전체 BAT 영역을 원본 소유로 보존하면 scroll의 어느 page를 선택해도 그 BAT 저장 주소를 침범하지 않는다. 그러나 BAT 주소와 그 안의 pattern 번호가 가리키는 그래픽 주소는 별도다. 특히2562의 mode5는8KB BAT이므로 저주소4KB 바깥을 무조건 글리프 공간으로 쓰면 안 된다.
+mode로 결정되는 전체 BAT 영역을 원본 소유로 보존하면 scroll의 어느 page를 선택해도 그 BAT 저장 주소를 침범하지 않는다. 그러나 BAT 주소와 그 안의 pattern 번호가 가리키는 그래픽 주소는 별도다. 특히 2562의 mode5는 8KB BAT이므로 저주소 4KB 바깥을 무조건 글리프 공간으로 쓰면 안 된다.
 
 2562는 11개 표시 구간의 별도 분석으로 더 좁혔다. 유한 정수 이동은 이동 후 counter를 검사하므로 counter N이 N+1회 이동을 만든다.
 
 | 설정 호출 | 원본 이동 | 완료 근거 |
 |---|---|---|
-|`$7DC3`|Y0→256, +8씩32회|설정 직후 `$7DCA`의70VBlank 대기가 전체 이동 시간을 포함|
-|`$7E78`|Y128→0, −1씩128회|`$7ED5`가 원본 작업 gate 완료까지 poll|
-|`$8375`|Y0→16, +1씩16회|`$83E5`가 완료까지 poll|
+|`$7DC3`|Y0→256, +8씩 32회|설정 직후 `$7DCA`의 70VBlank 대기가 전체 이동 시간을 포함|
+|`$7E78`|Y128→0, −1씩 128회|`$7ED5`가 원본 작업 gate 완료까지 poll|
+|`$8375`|Y0→16, +1씩 16회|`$83E5`가 완료까지 poll|
 
-첫 화면128×128의 이동은 BAT row0..47, 두 번째224×256의 이동도 row0..47에 머문다. 뒤의128×128 화면은 row0..15 또는16..31,160×144 화면의 이동은 row0..19다. 전체11구간의 보수적 hardware bound에서 가장 높은 row는47이다.
+첫 화면 128×128의 이동은 BAT row0..47, 두 번째 224×256의 이동도 row0..47에 머문다. 뒤의 128×128 화면은 row0..15 또는 16..31,160×144 화면의 이동은 row0..19다. 전체 11구간의 보수적 hardware bound에서 가장 높은 row는 47이다.
 
-첫 Y256/높이128에서 다음 Y128/높이256으로 전환할 때는 단순 `$22D2` 대기를 VBlank라고 간주하지 않았다. `$7E5A→$6EF6`의 interrupt 차단40KB 전송은 최소737,280master cycle로 최장 VCE 두 frame보다 길다. 이후 IRQ 복구 시 BG-off 상태에서 pending VBlank가 scroll shadow를 갱신한다. 이 경계와 viewport 변경의 latch 지연을 함께 보존했다.
+첫 Y256/높이 128에서 다음 Y128/높이 256으로 전환할 때는 단순 `$22D2` 대기를 VBlank라고 간주하지 않았다. `$7E5A→$6EF6`의 interrupt 차단 40KB 전송은 최소 737,280master cycle로 최장 VCE 두 frame보다 길다. 이후 IRQ 복구 시 BG-off 상태에서 pending VBlank가 scroll shadow를 갱신한다. 이 경계와 viewport 변경의 latch 지연을 함께 보존했다.
 
-row52..62를 BAT 저장 주소로 읽지 않는다는 결과만으로 그 주소가 비었다고 판정하지 않는다. 상속 BAT의 pattern 참조까지 대조한 **첫 표시 구간**에서만 저주소11cell과 상위16KB를 재사용 범위로 분리했다([67번](original-disc-loader-memory.md#chapter-67)). 나머지 mode≤4 프로그램의 조건부 저주소 범위는 전체 BAT page를 보호하는 방식으로 검증했다.
+row52..62를 BAT 저장 주소로 읽지 않는다는 결과만으로 그 주소가 비었다고 판정하지 않는다. 상속 BAT의 pattern 참조까지 대조한 **첫 표시 구간**에서만 저주소 11cell과 상위 16KB를 재사용 범위로 분리했다([67번](original-disc-loader-memory.md#chapter-67)). 나머지 mode≤4 프로그램의 조건부 저주소 범위는 전체 BAT page를 보호하는 방식으로 검증했다.
 
-이후 [70번](#chapter-70)에서2562 나머지10표시도 BAT definition·predecessor HUD/SAT word·sprite·진행 중 writer와 연결했다. 전체11구간의 전환 조건과 current geometry 반영 뒤의 pool을 별도로 기록했다.
+이후 [70번](#chapter-70)에서 2562 나머지 10표시도 BAT definition·predecessor HUD/SAT word·sprite·진행 중 writer와 연결했다. 전체 11구간의 전환 조건과 current geometry 반영 뒤의 pool을 별도로 기록했다.
 
 <a id="chapter-68"></a>
 ## 68 · 1922 화면 mask 효과와 VRAM 상위 주소
 
 1922의 `$85FC→$7ECA`, `$8684→$68B9`를 실제 호출과 연결했다. 처리 결과, snapshot REA, 변환 전체 REA, 호출 준비 REA.
 
-`$7ECA`는 bank85를 선택하고 VRAM word7800부터8KB를 RAM에 snapshot한다. `$68B9`는 고정 snapshot bank85를8개 mask와 각각 AND해 bank86의8KB 출력으로 만든다. mask는128B씩64row에 반복 적용된다.9912의 count8과9913의 레코드는8회·총57counted VBlank를 지정한다. 각 단계는 이전 결과가 아니라 고정 snapshot을 다시 사용한다. 이는 원본이 실제 사용하는 화면 효과이며 글꼴용 여유 RAM이 아니다.
+`$7ECA`는 bank85를 선택하고 VRAM word7800부터 8KB를 RAM에 snapshot한다. `$68B9`는 고정 snapshot bank85를 8개 mask와 각각 AND해 bank86의 8KB 출력으로 만든다. mask는 128B씩 64row에 반복 적용된다.9912의 count8과 9913의 레코드는 8회·총 57counted VBlank를 지정한다. 각 단계는 이전 결과가 아니라 고정 snapshot을 다시 사용한다. 이는 원본이 실제 사용하는 화면 효과이며 글꼴용 여유 RAM이 아니다.
 
-현재 프로젝트 `pce.vramsize 32768`은32Kword,64KB VRAM이다. 요청 전송 word7800..87FF 중 실제 쓰이는 것은7800..7FFF, 즉 byteF000..FFFF의4KB다. word8000이상의4KB 쓰기는 무시된다. **낮은 BAT 주소로 순환하지 않는다.** 상위 snapshot read의 구체적인 값은 보증하지 않지만, AND의 앞4KB는 snapshot 앞4KB만 참조하므로 실제 쓰기 결과와 분리할 수 있다.
+현재 프로젝트 `pce.vramsize 32768`은 32Kword,64KB VRAM이다. 요청 전송 word7800..87FF 중 실제 쓰이는 것은 7800..7FFF, 즉 byteF000..FFFF의 4KB다. word8000이상의 4KB 쓰기는 무시된다. **낮은 BAT 주소로 순환하지 않는다.** 상위 snapshot read의 구체적인 값은 보증하지 않지만, AND의 앞 4KB는 snapshot 앞 4KB만 참조하므로 실제 쓰기 결과와 분리할 수 있다.
 
 이 주소 한계는 로컬 매뉴얼·Mednafen 근거 목록과 대조했다. HuC6270 자료와 pcetech의 상위 VRAM 설명, Mednafen `CheckAndCommitPending`의 `pending_write_addr<VRAM_Size` 조건, sprite source 경계 검사를 보존했다. 상위 읽기의 불확정 값과 상위 쓰기 무시는 같은 규칙이 아니다.
 
-2434control43 첫64SAT source는 설치 범위 안의 **고유96cell**과 범위 밖의 **고유106native cell index**로 분리한다. 이 주소 분류와 실제 하드웨어의 읽기 결과는 다르다. pcetech는 상위 절반 읽기가 하위 절반을 미러할 수 있고 값이 깨질 수도 있다고 설명한다. Mednafen의 해당 source는 상위 읽기를 undefined로 남긴다. 따라서 상위 source를 실제 mapped 참조로 바꾸지는 않되, 공간 배정에서는 가능한 하위 미러도 함께 보호한다.
+2434control43 첫 64SAT source는 설치 범위 안의 **고유 96cell**과 범위 밖의 **고유 106native cell index**로 분리한다. 이 주소 분류와 실제 하드웨어의 읽기 결과는 다르다. pcetech는 상위 절반 읽기가 하위 절반을 미러할 수 있고 값이 깨질 수도 있다고 설명한다. Mednafen의 해당 source는 상위 읽기를 undefined로 남긴다. 따라서 상위 source를 실제 mapped 참조로 바꾸지는 않되, 공간 배정에서는 가능한 하위 미러도 함께 보호한다.
 
-원래 mapped 저주소8KB cell은16..23과35다. 미러 가능성까지 보호하면31/40/42/44/46도 추가로 예약해야 한다. mapped와 가능한 미러를 합친 보수적 집합은165cell이지만, 이를 실제 mapped165cell이나 관측된 화면으로 표기하지 않는다. 원본 game·REA decoder 버그로 분류하지 않았다. 이 추가 보호로2434의 조건부 저주소 pool 하한은25cell에서21cell로 줄었다. 다른8프로그램의26cell과 명시적으로 원본 source가 확인된 첫 표시 범위는 유지된다.
+원래 mapped 저주소 8KB cell은 16..23과 35다. 미러 가능성까지 보호하면 31/40/42/44/46도 추가로 예약해야 한다. mapped와 가능한 미러를 합친 보수적 집합은 165cell이지만, 이를 실제 mapped165cell이나 관측된 화면으로 표기하지 않는다. 원본 game·REA decoder 버그로 분류하지 않았다. 이 추가 보호로 2434의 조건부 저주소 pool 하한은 25cell에서 21cell로 줄었다. 다른 8프로그램의 26cell과 명시적으로 원본 source가 확인된 첫 표시 범위는 유지된다.
 
-관련 source bounds와1,308개 SAT 수명 분석을 재생성했다. 원본의 alias197RAM record와 IRQ의 앞64entry 입력은 그대로 보존한다. upper sprite source가 화면에서 어떤 pixel로 보이는지는 이 정적 분석에서 임의의 정상 그래픽으로 채우지 않는다.
+관련 source bounds와 1,308개 SAT 수명 분석을 재생성했다. 원본의 alias197RAM record와 IRQ의 앞 64entry 입력은 그대로 보존한다. upper sprite source가 화면에서 어떤 pixel로 보이는지는 이 정적 분석에서 임의의 정상 그래픽으로 채우지 않는다.
 
 <a id="chapter-70"></a>
 ## 70 · 2562 전체11개 표시 구간의 자원 수명
 
-첫 화면 외의10개도 BAT reaching definition, sprite source, 실행 중 VRAM writer와 다음 writer를 연결했다. 전체 결과. 좌표와 geometry의 유한 범위는 [65번](#chapter-65)의 원본 근거를 사용한다.
+첫 화면 외의 10개도 BAT reaching definition, sprite source, 실행 중 VRAM writer와 다음 writer를 연결했다. 전체 결과. 좌표와 geometry의 유한 범위는 [65번](#chapter-65)의 원본 근거를 사용한다.
 
-mode5의8KB BAT 중 앞4KB만 entry fill을 받는다. 뒤4KB를0으로 가정하지 않았다. 일부는 predecessor gameplay의 VRAM SAT이고,1200..1FFF는 원본 HUD pattern 데이터다.8개 gameplay의 HUD source3584B가 같음을 확인해 그 값을 BAT word로 해석했다. 원본 raw/generated BAT와 fill이 이후 덮어쓰는 위치만 definition을 교체했다.
+mode5의 8KB BAT 중 앞 4KB만 entry fill을 받는다. 뒤 4KB를 0으로 가정하지 않았다. 일부는 predecessor gameplay의 VRAM SAT이고,1200..1FFF는 원본 HUD pattern 데이터다.8개 gameplay의 HUD source3584B가 같음을 확인해 그 값을 BAT word로 해석했다. 원본 raw/generated BAT와 fill이 이후 덮어쓰는 위치만 definition을 교체했다.
 
-이전 X/Y와 viewport shadow가 남는 전환 구간, 현재 scroll·geometry가 hardware에 반영된 구간을 분리한다. 후자의 활성 조건은 **정상 pipeline에서 current phase가 적용된 실제 VBlank를3회 통과**한 뒤다. 유한 scroll 작업은 완료값 하나로 축소하지 않고 해당 구간의 모든 이동 prefix를 유지한다. source가 설명되지 않은 값을 default0으로 바꾸지 않았다.
+이전 X/Y와 viewport shadow가 남는 전환 구간, 현재 scroll·geometry가 hardware에 반영된 구간을 분리한다. 후자의 활성 조건은 **정상 pipeline에서 current phase가 적용된 실제 VBlank를 3회 통과**한 뒤다. 유한 scroll 작업은 완료값 하나로 축소하지 않고 해당 구간의 모든 이동 prefix를 유지한다. source가 설명되지 않은 값을 default0으로 바꾸지 않았다.
 
 | 구간 | BG-on/off 요청 | 전환 history까지 남긴 최소 cell | current scroll·geometry 반영 후 최소 cell |
 |---:|---|---:|---:|
@@ -925,11 +927,11 @@ mode5의8KB BAT 중 앞4KB만 entry fill을 받는다. 뒤4KB를0으로 가정�
 |10|84FD..85C1|22|22|
 |11|8686..8793|0|44|
 
-cell은128B 단위이며 BAT 저장 주소·원본 SAT source·blank tile을 보호한 뒤의 값이다. 기존67번의 첫 화면139cell은 이 결과의 부분집합으로 유지된다. 더 좁은 source 교집합에서는152cell이지만, 이를 다른 표시 구간에 고정 배정하지 않는다.
+cell은 128B 단위이며 BAT 저장 주소·원본 SAT source·blank tile을 보호한 뒤의 값이다. 기존 67번의 첫 화면 139cell은 이 결과의 부분집합으로 유지된다. 더 좁은 source 교집합에서는 152cell이지만, 이를 다른 표시 구간에 고정 배정하지 않는다.
 
-표의 값은 값을 확정하지 못한 BAT 워드가 가리키는 셀을 제외한 하한이다. entry fill word2876/2877은 물려받은 값 그대로 보존한다. 8번의 일부 보수적 이전 viewport와11번의 전환에는 이전 SAT에서 남은 word도 포함된다. 각 source의 주소를 결과에 나열했으며, 글리프를 쓰기 전에 해당 word를 확보해 `cell=(word&07FF)//4`를 제외한다. 상위 tile의 가능한 하위 미러도 보호하며 이를 실제 mapped 참조로 재분류하지 않는다. 같은 source는 중복해서 계산하지 않는다.
+표의 값은 값을 확정하지 못한 BAT 워드가 가리키는 셀을 제외한 하한이다. entry fill word2876/2877은 물려받은 값 그대로 보존한다. 8번의 일부 보수적 이전 viewport와 11번의 전환에는 이전 SAT에서 남은 word도 포함된다. 각 source의 주소를 결과에 나열했으며, 글리프를 쓰기 전에 해당 word를 확보해 `cell=(word&07FF)//4`를 제외한다. 상위 tile의 가능한 하위 미러도 보호하며 이를 실제 mapped 참조로 재분류하지 않는다. 같은 source는 중복해서 계산하지 않는다.
 
-11번 전환의49개 symbolic source를 모두 허용하면 양의 고정 pool 하한은0이다. 이것은 분석 중단이 아니라 그 전환 조건의 결과다. 이전 X0의 큰 viewport를 current X256 화면과 섞은 세대가 끝난 뒤에는44cell이 남는다. 원본868C의110counted VBlank 대기는 이 hardware 반영보다 길다. 전환 처음부터 같은 주소를 무조건 덮어쓰는 배치는 허용하지 않는다.
+11번 전환의 49개 symbolic source를 모두 허용하면 양의 고정 pool 하한은 0이다. 이것은 분석 중단이 아니라 그 전환 조건의 결과다. 이전 X0의 큰 viewport를 current X256 화면과 섞은 세대가 끝난 뒤에는 44cell이 남는다. 원본 868C의 110counted VBlank 대기는 이 hardware 반영보다 길다. 전환 처음부터 같은 주소를 무조건 덮어쓰는 배치는 허용하지 않는다.
 
 각 구간에서 준비 완료 후의 source, 그 안에서 실행되는 모든 pattern write, 가장 가까운 다음 원본 writer를 보존했다. 같은 cell이 다음 장면의 producer에 넘어가면 먼저 반납·복원한다. 화면 off 요청도 hardware에 도달하기 전에 즉시 해제로 계산하지 않는다. 새 글꼴 형식·palette·BAT 합성 방식이 바뀌면 그 구현의 소비 범위를 이 원본 계약에 추가해야 한다.
 
@@ -938,29 +940,29 @@ cell은128B 단위이며 BAT 저장 주소·원본 SAT source·blank tile을 보
 
 cycle 계산과 source 해시. 원본 Mednafen1.32.1의 HuC6280 core·I/O handler·VDC/VCE와 로컬 pcetech의 clock 설명을 대조했다. 새 실행을 측정한 값은 아니다.
 
-HuC6280 TIA의 core 비용은 `17+6N` CPU cycle이다. 원본 PC Engine I/O handler는 VDC/VCE 접근마다1cycle을 더하므로 이 모델에서 contention 없는 payload 비용은 `17+7N`이다. setup·bank 저장/복구·VDC register 상태·DMA wait·IRQ·글꼴 bitplane 변환은 별도다.
+HuC6280 TIA의 core 비용은 `17+6N` CPU cycle이다. 이 표에서는 VDC/VCE 포트에 쓰는 바이트당 1사이클을 추가한다. 이 가정에서 버스 경합을 제외한 전송 비용은 `17+7N`이다. setup·bank 저장/복구·VDC register 상태·DMA wait·IRQ·글꼴 bitplane 변환은 별도다.
 
 | payload | contention 없는 payload CPU cycle | high-speed 명목 시간 |
 |---:|---:|---:|
-|128B,16×16 4bpp glyph1개|913|약0.128ms|
-|1024B|7185|약1.004ms|
-|2048B, glyph16개|14353|약2.005ms|
-|4096B|28689|약4.007ms|
-|8192B|57361|약8.012ms|
-|16384B|114705|약16.022ms|
+|128B,16×16 4bpp glyph 1개|913|약 0.128ms|
+|1024B|7185|약 1.004ms|
+|2048B, glyph 16개|14353|약 2.005ms|
+|4096B|28689|약 4.007ms|
+|8192B|57361|약 8.012ms|
+|16384B|114705|약 16.022ms|
 
-low-speed에서는 명목 시간이4배다. 이 표를 매 frame 올려도 되는 양으로 해석하지 않는다.
+low-speed에서는 명목 시간이 4배다. 이 표를 매 frame 올려도 되는 양으로 해석하지 않는다.
 
 <a id="chapter-71-모든-장면에-공통으로-보장되는-추가-vblank-양은0b"></a>
 ### 모든 장면에 공통으로 보장되는 추가 VBlank 양은0B
 
-2562의7E9D와8686 화면은 VDR=00FF, 요청 높이256이다. VSR=0F02는 VSW3line과 VDS17line의 prefix를 만든다. 외부 VSync에 의해 display가 잘리는 경우도 있으므로 `262−256=6line`을 실제 VBlank 길이라고 쓰지 않았다. source의 phase reset과 horizontal 정렬에2line 여유를 더한 비표시 상한은22line, fastest CPU에서10010cycle이다.
+2562의 7E9D와 8686 화면은 VDR=00FF, 요청 높이 256이다. VSR=0F02는 VSW3line과 VDS17line의 prefix를 만든다. 외부 VSync에 의해 display가 잘리는 경우도 있으므로 `262−256=6line`을 실제 VBlank 길이라고 쓰지 않았다. source의 phase reset과 horizontal 정렬에 2line 여유를 더한 비표시 상한은 22line, fastest CPU에서 10010cycle이다.
 
-이때 원본 palette gate2066은 entry77AD에서1이고, 마지막 화면의86E7 전까지 켜져 있다.50CB의 palette1024B TIA만7185cycle이다. 활성 SAT 경로는64entry의512byte를 각각 indirect,Y로 읽고 절대주소 VDC port에 쓴다. 이 load/store만으로 최소6656cycle이며, 좌표 뺄셈·index·loop 비용은 아직 더하지 않은 하한이다.
+이때 원본 palette gate2066은 entry77AD에서 1이고, 마지막 화면의 86E7 전까지 켜져 있다.50CB의 palette1024B TIA만 7185cycle이다. 활성 SAT 경로는 64entry의 512byte를 각각 indirect,Y로 읽고 절대주소 VDC port에 쓴다. 이 load/store만으로 최소 6656cycle이며, 좌표 뺄셈·index·loop 비용은 아직 더하지 않은 하한이다.
 
-따라서 원본의 두 payload 하한 **13841cycle > 비표시 상한10010cycle**이다. animation·sound·bus wait 이전에 이미 전체 비표시 시간을 넘는다. 원본 자체가 active display 중에도 VDC를 이용하는 구조이며, 모든 IRQ 끝에 일정한 빈 VBlank 시간이 남는다는 전제는 성립하지 않는다. 이 반례로 **공용 고정 추가 VBlank budget0B**를 확정한다. 자막 전송이 불가능하다는 뜻은 아니다.
+따라서 원본의 두 payload 하한 **13841cycle > 비표시 상한 10010cycle**이다. animation·sound·bus wait 이전에 이미 전체 비표시 시간을 넘는다. 원본 자체가 active display 중에도 VDC를 이용하는 구조이며, 모든 IRQ 끝에 일정한 빈 VBlank 시간이 남는다는 전제는 성립하지 않는다. 이 반례로 **공용 고정 추가 VBlank budget0B**를 확정한다. 자막 전송이 불가능하다는 뜻은 아니다.
 
-원본2562의40KB SEI 전송도 최소737280master clock으로 최장 VCE 두 frame보다 길다. 원본 준비 단계의 전송과 일반 표시 중의 전송은 별도 시간 계약이다.
+원본 2562의 40KB SEI 전송도 최소 737280master clock으로 최장 VCE 두 frame보다 길다. 원본 준비 단계의 전송과 일반 표시 중의 전송은 별도 시간 계약이다.
 
 <a id="chapter-71-새-전송에-적용할-식과-시점"></a>
 ### 새 전송에 적용할 식과 시점
@@ -971,7 +973,7 @@ low-speed에서는 명목 시간이4배다. 이 표를 매 frame 올려도 되�
 
 글리프 source와 cue는 음성 전에 RAM에 준비하고, 화면 준비·BG-off 구간 또는 아직 표시하지 않는 page에 먼저 전송한다. 표시 중 교체는 native writer가 끝난 직렬화 경계에서 제한된 queue로 처리하고, 현재 소비 중인 pattern을 전송 대상으로 삼지 않는다. deadline이 부족하면 앞서 준비한 page를 유지하며 다음 기회에 전송한다. 전송 완료와 BG/SAT hardware 반영은 별도 경계다.
 
-보스전의 복원도 같은 규칙으로 나누어 처리할 수 있다.16KB source RAM 복구는 VRAM read이며 CDDA를 중단하는 CD read가 아니다. 원본 pose·pattern·MPR·port 상태가 복원되기 전에 hold를 풀지 않는다는 조건을69번의 순서에 포함했다. 한글판의 실제 복원 경로는 [보스 대화](korean-boss-dialogue.md)에서 다룬다.
+보스전의 복원도 같은 규칙으로 나누어 처리할 수 있다.16KB source RAM 복구는 VRAM read이며 CDDA를 중단하는 CD read가 아니다. 원본 pose·pattern·MPR·port 상태가 복원되기 전에 hold를 풀지 않는다는 조건을 69번의 순서에 포함했다. 한글판의 실제 복원 경로는 [보스 대화](korean-boss-dialogue.md)에서 다룬다.
 
 <a id="chapter-88"></a>
 ## 88 · 2306 SAT producer·좌표·palette·MPR 정적 연결 감사

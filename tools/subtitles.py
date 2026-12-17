@@ -15,6 +15,7 @@ RECORD = struct.Struct("<HHHBBBB")
 
 def encode_planes(planes):
     """Encode the literal and zero runs read by unpackCaptionPlanes."""
+    # Work backward so each run can reuse the shortest encoding of its suffix.
     best = [b""] * (len(planes) + 1)
     for first in range(len(planes) - 1, -1, -1):
         literal = [bytes((last - first,)) + planes[first:last] + best[last]
@@ -28,6 +29,7 @@ def encode_planes(planes):
     return best[0]
 
 
+# Include adjacent ink bits when checking the compact boss outline across cells.
 def compact_line(text, glyphs, cells, ink_rows):
 
     packed = bytearray()
@@ -52,6 +54,7 @@ def compact_line(text, glyphs, cells, ink_rows):
     return packed
 
 
+# Recover the twelve ink rows from rendered cells for the compact boss decoder.
 def encode_line(text, glyphs, cells, _rows):
     # Compact boss tiles store the ink and one neighbor on each side.
     # Build the row from the same rendered cells that supply the outline.
@@ -63,6 +66,7 @@ def encode_line(text, glyphs, cells, _rows):
     return compact_line(text, glyphs, cells, rows)
 
 
+# Split SRT cues at blank lines while keeping line breaks within each cue.
 def blocks(text):
     return [block.splitlines() for block in re.split(r"\n\s*\n", text.strip())]
 
@@ -81,7 +85,9 @@ AUDIO_SECTORS = {10:1533, 11:1888, 12:1937, 13:2271, 14:1052, 15:1853,
                  24:13717, 25:14984, 26:2536, 27:3449}
 
 
+# Apply timing edits as differences from the original SRT in each track's clock units.
 def schedule(data, track, previous, current):
+    # Convert cue timestamps into start and end pairs before quantization.
     def intervals(rows):
         return [tuple(map(milliseconds, r[1].split(" --> "))) for r in rows]
 
@@ -91,12 +97,14 @@ def schedule(data, track, previous, current):
         sample, lead = {11:(315,1), 13:(381,3), 14:(386,3), 15:(398,1)}.get(track,(227,1))
         phase = sample*487 - (13 if sample == 227 else 71)*1365
 
+        # Convert milliseconds to boss display ticks using the track's phase and lead.
         def clock(ms):
             return -(-(ms*44100*487-phase*1000)//(263*1365*1000))-lead
     else:
         sector = EVENT_SECTORS[track]
         base = sector*2048
 
+        # Quantize event times to CD sectors with the ending's five-sector lead.
         def clock(ms):
             return (ms*75+999)//1000-5 if track == 23 else (ms*75+774)//1000
 
@@ -107,6 +115,7 @@ def schedule(data, track, previous, current):
         if end * 75 > AUDIO_SECTORS[track] * 1000:
             raise ValueError(f"Track {track} cue {i+1} ends after the audio track")
         last_ms = end
+        # Locate each timestamp in the track's interleaved records or split byte tables.
         if track <= 15:
             at = base+10*i
             pairs = [(at,at+1),(at+2,at+3)]
@@ -130,12 +139,14 @@ def schedule(data, track, previous, current):
         last_tick = values[1]
         for (lo,hi), value in zip(pairs, values, strict=True):
             data[lo], data[hi] = value & 255, value >> 8
+        # Mirror Track 19 timing changes into its second set of tables.
         if track == 19:
             for k, value in enumerate(values):
                 lo = base+0xee36+70*k+i
                 data[lo], data[lo+35] = value & 255, value >> 8
 
 
+# Check cue identities and line counts before dispatching to the track encoder.
 def insert(data, changes, original):
     for name, (baseline, raw) in changes.items():
         if not name.endswith(".srt"):
@@ -151,6 +162,7 @@ def insert(data, changes, original):
             if len(row) not in (3, 4) or not all(row[2:]):
                 raise ValueError(f"{name} invalid cue {row[0]}")
         before = bytes(data)
+        # Update timing first so packet rewrites retain the newly scheduled values.
         schedule(data, track, previous, current)
         if track <= 15:
             boss_packet(track, data, current)
@@ -160,12 +172,13 @@ def insert(data, changes, original):
             indexed_captions(track, data, current)
         else:
             event_captions(track, data, current, original)
-        # Compare the complete reference image only when the font, layout and
-        # all other inputs are unchanged (build.apply_sources).
+        # Reject text edits that leave the entire payload unchanged.
+        # The release hash check in build.apply_sources runs separately.
         if any(a[2] != b[2] for a,b in zip(previous,fingerprints)) and data == before:
             raise ValueError(f"{name} changed but produced identical data")
 
 
+# Repack Tracks 10 through 15 within their existing sector and sprite limits.
 def boss_packet(track, data, cues):
     record = RECORD
     first, sectors = BOSS_SECTORS[track]
@@ -194,9 +207,11 @@ def boss_packet(track, data, cues):
             if width > 256:
                 raise ValueError(f"Track {track} cue {i+1} exceeds 256 pixels")
             x = (256-width)//2 + 32
+            # Track 12 can reclaim unused edge cells without shifting the visible text.
             if track == 12:
                 cells, x = crop_cells(cells, x)
             layout.extend([len(cells), x])
+            # Select the plane, compact or raw format expected by the resident boss decoder.
             if track == 10:
                 pixels.extend(b"".join(encode_planes(bytes(tile)) for tile in cells))
             elif track in (13, 15):
@@ -208,6 +223,7 @@ def boss_packet(track, data, cues):
         if layout[0]+layout[2] > limit:
             raise ValueError(f"Track {track} cue {i+1} exceeds sprite slots")
         packets.append((pos, layout, pixels))
+    # Place the largest Track 10 packets first to fit around the resident code.
     if track == 10:
         packets.sort(key=lambda item: -len(item[2]))
     for pos, layout, pixels in packets:
@@ -222,6 +238,7 @@ def boss_packet(track, data, cues):
     data[start:start+len(packet)] = packet
 
 
+# Trim empty columns only when doing so frees a cell, compensating the X origin.
 def crop_cells(cells, x):
     width = len(cells)*16
     rows = [int.from_bytes(b"".join(cell[i:i+2][::-1] for cell in cells), "big")
@@ -242,6 +259,7 @@ def crop_cells(cells, x):
     return result, x+left
 
 
+# Render line-wide coverage and ink before slicing them into 16-pixel cells.
 def planes(text, bitmaps, advances, width):
     ink = set()
     origin = 1
@@ -259,6 +277,7 @@ def planes(text, bitmaps, advances, width):
     )
 
 
+# Write Track 18 pixels and SAT coordinates into the opening's existing cue slots.
 def opening(data, cues):
     base = EVENT_SECTORS[18]*2048 + 0xc000
     bitmaps, widths = glyphs({c for row in cues for line in row[2:] for c in line})
@@ -286,6 +305,7 @@ def opening(data, cues):
             struct.pack_into("<HH", data, base+records-0xa000+tile*8, *pair)
 
 
+# Rebuild the indexed fonts and text packets for the school and Track 25 events.
 def indexed_captions(track, data, cues):
     # Respect each cue's SAT budget, native pool and clock. Rebuild the glyph
     # dictionary and text streams in the final bank, including Track 24 spill.
@@ -319,6 +339,7 @@ def indexed_captions(track, data, cues):
         budgets.append(allocation)
         bank[old:old+1+line_count] = bytes(1+line_count)
     bank[font:font+len(atlas)] = atlas
+    # Assign Hangul and symbol tokens separately to match the runtime lookup tables.
     tokens = {}
     if is_school:
         bank[0x1014:font] = bytes(64)
@@ -342,6 +363,7 @@ def indexed_captions(track, data, cues):
             bank[0xd3b+i] = pointer & 255
             bank[0xd4b+i] = pointer >> 8
     spill = font+len(atlas)
+    # Read the assembled writer to decide whether Track 25 expects explicit Y values.
     custom_y = False
     if not is_school:
         code = EVENT_SECTORS[25]*2048 + 0xc000
@@ -352,6 +374,7 @@ def indexed_captions(track, data, cues):
         y_table = bytearray(4*67)
         if custom_y and (len(cues) != 67 or any(data[code+0x1cc0:code+0x1dcc])):
             raise ValueError("Invalid Track 25 custom Y table layout")
+    # Check per-line sprite capacity before choosing a text or spill address.
     for index, row in enumerate(cues):
         lines = row[2:]
         allocation = budgets[index]
@@ -407,6 +430,7 @@ def indexed_captions(track, data, cues):
     data[base:base+8192] = bank
 
 
+# These Track 23 cues place text inside CG patterns during the pan.
 COMPOSED_CUES = {25, 26, 28, 29}
 
 
@@ -460,6 +484,7 @@ def grouped_caption_tiles(planes):
     return result
 
 
+# Plan adjacent cell pairs when the line layout exceeds the available SAT entries.
 def plan_grouped_cues(cues, slots):
     bitmaps, advances = glyphs({char for cue in cues for line in cue["lines"] for char in line})
     advances = add_letter_spacing(advances)
@@ -493,6 +518,7 @@ def plan_grouped_cues(cues, slots):
         cue["sprite_groups"] = marks
 
 
+# Encode shared event packets against each cue's reserved VRAM pattern words.
 def encode_shared(track, cues, leases, ranges, slots, grouped):
     tile_coordinates = not grouped
     characters = {char for cue in cues for line in cue["lines"] for char in line}
@@ -527,6 +553,7 @@ def encode_shared(track, cues, leases, ranges, slots, grouped):
                 x = (position["sat_x"] + left) & 0x3FF
                 records.append((x, position["sat_y"], planes_data, left - previous_x - 16))
                 previous_x = left
+        # Pair each rendered cell with its assigned pattern and sprite grouping flags.
         flags = cue["sprite_groups"] if grouped else [0] * len(records)
         words = lease["pattern_words"]
         if len(words) != len(records) or not 0 < sum(flag != 0x8000 for flag in flags) <= slots:
@@ -549,6 +576,7 @@ def encode_shared(track, cues, leases, ranges, slots, grouped):
             cue["widths"] = [line["width"] for line in layout]
         cue["slots"] = len(records)
 
+    # Fit larger packets first and retain the chosen bank and address for each cue.
     for cue, packet in sorted(packets, key=lambda item: -len(item[1])):
         for bank, (start, size) in ranges.items():
             if len(banks[bank]) + len(packet) <= size:
@@ -562,6 +590,7 @@ def encode_shared(track, cues, leases, ranges, slots, grouped):
     return banks
 
 
+# Build the Track 23 column dictionaries and packets for ordinary ending cues.
 def ending_packets(cues, allocations, patterns):
     regular = [cue for cue in cues if cue["number"] not in COMPOSED_CUES]
     bitmaps, widths = glyphs({char for cue in regular for line in cue["lines"] for char in line})
@@ -599,6 +628,7 @@ def ending_packets(cues, allocations, patterns):
             columns = [tuple((row >> shift) & 15 for row in rows)
                        for shift in range(stride-4, -1, -4)]
             _, expected = render_sprite_caption(line, oracle_font, advances=widths)
+            # Compare the reconstructed windows with a direct rendering before packing.
             expected_rows = [int.from_bytes(b"".join(tile[i:i+2][::-1] for tile in expected), "big")
                              for i in range(0, 64, 2)]
             actual_rows = [0] * 32
@@ -622,6 +652,7 @@ def ending_packets(cues, allocations, patterns):
             raise ValueError(f"Extra VRAM patterns for cue {number}")
         layout[number] = lines
 
+    # Give frequent columns short IDs and share repeated upper and lower halves.
     columns = [column for column, _ in frequency.most_common()]
     ids = {column: index for index, column in enumerate(columns)}
     top = list(dict.fromkeys(column[:6] for column in columns))
@@ -635,6 +666,7 @@ def ending_packets(cues, allocations, patterns):
         if top_ids[column[:6]] & 256:
             top_high[index//8] |= 1 << (index % 8)
 
+    # Store each six-row half as three bytes with the earlier row in the high nibble.
     def pack_halves(halves):
         return bytes(half[i] << 4 | half[i+1] for half in halves for i in (0, 2, 4))
 
@@ -646,6 +678,7 @@ def ending_packets(cues, allocations, patterns):
         "captionHalfBottom": pack_halves(bottom),
     }
 
+    # Reserve prefixes 253 through 255 for column IDs that need a second byte.
     def column_id(column):
         index = ids[column]
         if index < 253:
@@ -679,12 +712,14 @@ EVENTS = {
 }
 
 
+# Convert the split pointer and bank tables to a byte offset in the event module.
 def packet_offset(data, table, count, index):
     bank = data[table+2*count+index]
     address = data[table+index] + 256*data[table+count+index]
     return (bank-128)*8192 + (address & 8191)
 
 
+# Update the low, high and bank entries for one relocated cue packet.
 def point(data, table, count, index, bank, address):
     data[table+index] = address & 255
     data[table+count+index] = address >> 8
@@ -703,6 +738,7 @@ def take_pattern_words(module, offset, count):
     return words
 
 
+# Read the assembled pattern reservations before replacing them with shared packets.
 def update_shared(track, module, cues):
     table, count, slots, ranges = EVENTS[track]
     grouped = track in (19, 26)
@@ -727,6 +763,7 @@ def update_shared(track, module, cues):
         if len(encoded) > size:
             raise ValueError("Event bank capacity exceeded")
         module[start:start+len(encoded)] = encoded
+    # Publish packet pointers and slot counts only after the encoded banks fit.
     for index, cue in enumerate(cues):
         point(module, table, count, index, cue["asset_bank"], cue["asset_address"])
         if grouped:
@@ -735,6 +772,7 @@ def update_shared(track, module, cues):
         module[table+(5 if grouped else 3)*count+index] = cue["slots"]
 
 
+# Rebuild Track 22's four-pixel columns within its fixed packet layout.
 def update_track22(module, cues):
     bitmaps, widths = glyphs(set("".join(line for cue in cues for line in cue["lines"])))
     widths = add_letter_spacing(widths)
@@ -767,6 +805,7 @@ def update_track22(module, cues):
                 for y, value in enumerate(font[char]):
                     rows[y] |= value << shift if shift >= 0 else value >> -shift
                 x += widths[char]
+            # Emit one extra column to supply the neighboring pixels used at the edge.
             for j in range(4*tiles+1):
                 if j % 4 == 1:
                     pack_into("<H", module, pos, next(destinations))
@@ -784,6 +823,7 @@ def update_track22(module, cues):
                 pos += 2
 
 
+# Map the ending cue's ink and outline to screen coordinates for CG composition.
 def pan_ink(cue):
     bitmaps, widths = glyphs(set("".join(cue["lines"])))
     font = {ch: [row << 1 for row, in struct.iter_unpack(">H", data)]
@@ -801,6 +841,7 @@ def pan_ink(cue):
     return pixels
 
 
+# Expand one pan transfer and return the position of the next compressed cell.
 def read_pan_cell(data, pos):
     raw = bytearray()
     while len(raw) < 128:
@@ -821,6 +862,7 @@ def read_pan_cell(data, pos):
     return bytes(raw), pos
 
 
+# Choose the shortest literal or back-reference sequence for a single pan cell.
 def pack_pan_cell(data):
     # The decoder resets its history for each 128-byte transfer.
     best = [b""] * 129
@@ -842,6 +884,7 @@ def pack_pan_cell(data):
     return best[0]
 
 
+# Reconstruct successive SAT pages from dictionaries and copies of previous records.
 def pan_pages(data, count):
     heights = data[0] or 256
     attrs = data[1]
@@ -881,6 +924,7 @@ def pan_pages(data, count):
         raise ValueError("Track 23 SAT delta contains trailing data")
 
 
+# Intersect visible cell coverage across pages and track reused upload positions.
 def moving_coverage(commands, sat):
     # Track each upload until its destination is reused. Only displayed pages
     # constrain the common area in which a replacement line can fit.
@@ -946,6 +990,7 @@ def pan_edge_uploads(commands, sat, cue):
             if not 0xDA00 <= address <= 0xDF80 or address in occupied:
                 raise ValueError(f"Unsafe Track 23 pan backup for VRAM ${word:04X}")
             occupied.add(address)
+    # Check SAT capacity and scanline fetch demand before inserting the edge sprites.
     for page in pan_pages(sat, count):
         if not 32 <= len(page) <= 62:
             raise ValueError("Unexpected moving SAT length")
@@ -972,6 +1017,7 @@ def pan_edge_uploads(commands, sat, cue):
     commands[0] += 4
 
 
+# Check all four plane references in every packed pan tile.
 def validate_pan_tiles(planes, tiles, cue):
     count, = unpack_from("<H", planes)
     if not 1 <= count <= 1024 or len(tiles) % 5:
@@ -984,9 +1030,10 @@ def validate_pan_tiles(planes, tiles, cue):
                 raise ValueError(f"Track 23 cue {cue} tile {i}: plane {plane} exceeds {count-1}")
 
 
+# Rebuild the moving caption masks for Track 23 cues 25 and 26.
 def moving_pan(module, inks):
-    # Stream offsets cross five noncontiguous RAM windows. Preserve the
-    # installed commands, including fixes made after the original capture.
+    # Treat the five RAM windows as one logical stream. Start from the
+    # assembled commands so only the caption-related fields need rewriting.
     windows = ((0x35235,0x36000), (0x38000,0x3a000), (0x3a000,0x3be00),
                (0x3d4a8,0x3e000), (0x3e400,0x40000))
     stream = bytearray().join(module[a:b] for a,b in windows)
@@ -1002,7 +1049,7 @@ def moving_pan(module, inks):
         pan_edge_uploads(sections[index+2], sections[index+1], n)
         coverage, aliases = moving_coverage(sections[index+2], sections[index+1])
         # Fixed slots 0 and 1 precede the decoded page. Their y is independent
-        # of the actor scroll, so the entire first line fits at its SRT position.
+        # of the actor scroll. Include their coverage when fitting the first line.
         for row in range(16):
             coverage[row] |= 0x0C30
         columns = [bytearray(128) for _ in range(16)]
@@ -1038,6 +1085,7 @@ def moving_pan(module, inks):
     encoded = b"".join(sections)
     if len(encoded) > len(stream):
         raise ValueError("Track 23 moving CG exceeds bank $7F")
+    # Rebase section pointers before scattering the stream across the RAM windows.
     pos = 0
     for i, section in enumerate(sections):
         loc = table + 4*(i%5) + i//5
@@ -1048,6 +1096,7 @@ def moving_pan(module, inks):
     for a,b in windows:
         module[a:b] = stream[pos:pos+b-a]
         pos += b-a
+    # Read the installed stream back through its pointers and decode the caption masks.
     installed = b"".join(module[a:b] for a,b in windows)
     for i, section in enumerate(sections):
         loc = table + 4*(i%5) + i//5
@@ -1064,6 +1113,7 @@ def native_pan(original):
     """Reconstruct the Japanese actor and the two background scroll positions."""
     from extract import decode, read_tile
 
+    # Decode one original compressed bank and check the consumed stream length.
     def bank(offset):
         size, length = unpack_from("<II", original, offset)
         data, used = decode(original[offset:], length)
@@ -1089,6 +1139,7 @@ def native_pan(original):
     # The 128-pixel backdrop is displayed at BYR 480. The final scroll
     # register (493) describes the uncovered background during composition.
     tiles = {}
+    # Resolve a background pixel through the original tile bank and palette.
     def bg(x, y):
         number = y//8*16 + (x-64)//8
         if number not in tiles:
@@ -1108,6 +1159,7 @@ def native_pan(original):
     return palettes, pixels
 
 
+# Expand each stationary SAT entry into its individual 16-pixel cells.
 def stationary_cells(page, count):
     # Wide SAT entries consume two consecutive 16-pixel cells.
     cells = []
@@ -1122,6 +1174,7 @@ def stationary_cells(page, count):
     return cells
 
 
+# Composite cues 28 and 29 with the original pixels and rebuild their animation pages.
 def stationary_pan(module, inks, original):
     native_palettes, pixels = native_pan(original)
     # A page has four 128-byte chunks. The four animation phases share
@@ -1149,6 +1202,7 @@ def stationary_pan(module, inks, original):
             groups.setdefault(slot, []).append((pointers[i], colors))
         if pending:
             raise ValueError(f"Track 23 cue {n} exceeds stationary CG coverage at {next(iter(pending))}")
+        # All cells belonging to the same SAT entry must share one palette.
         for slot, cells in groups.items():
             chunk, offset = divmod(slot*8+6, 128)
             attr = chunks[pages[0][chunk]][offset]
@@ -1168,6 +1222,7 @@ def stationary_pan(module, inks, original):
                         if value & (1 << plane):
                             tile[32*plane + 2*(pixel//16) + 1-(pixel%16)//8] |= 128 >> (pixel%8)
                 chunks[ptr] = tile
+    # Deduplicate complete chunks before calculating the space needed outside the pool.
     unique = dict.fromkeys(bytes(chunk) for _,chunk in sorted(chunks.items()))
     encoded = {raw: pack_pan_cell(raw) for raw in unique}
     overflow = sum(map(len, encoded.values())) - (0x373a2-0x36332)
@@ -1195,12 +1250,14 @@ def stationary_pan(module, inks, original):
     for lo, hi, ptr in refs:
         addr = pool[bytes(chunks[ptr])]
         module[lo], module[hi] = addr & 255, addr >> 8
+    # Verify each relocated cell through the updated low and high pointer tables.
     for lo, hi, ptr in refs:
         at = 0x2e000 + module[lo] + 256*module[hi]
         if read_pan_cell(module, at)[0] != chunks[ptr]:
             raise ValueError("Track 23 stationary CG or SAT failed readback")
 
 
+# Read the ending pattern dictionary and per-cue reservations from the assembly.
 def ending_allocations(module):
     # Only ordinary subtitle packets use these cells. The four pan cues
     # have separate CG composition routines and do not own a regular packet.
@@ -1219,6 +1276,7 @@ def ending_allocations(module):
     return words, leases
 
 
+# Install both pan variants and repack ordinary cues into the ending's free ranges.
 def update_track23(module, cues, original):
     patterns, leases = ending_allocations(module)
     inks = {n: pan_ink(cues[n-1]) for n in COMPOSED_CUES}
@@ -1232,6 +1290,7 @@ def update_track23(module, cues, original):
             raise ValueError(f"Track 23 cue {number} exceeds the reserved cells")
         module[0xfc88+number-1] = cue["slots"]
     atlas, packets = ending_packets(cues, leases, patterns)
+    # Keep dictionary sections at their fixed capacities so later tables stay aligned.
     start = 0xc200
     for encoded, capacity in zip(atlas.values(), (612,612,77,1116,609), strict=True):
         if len(encoded) > capacity:
@@ -1250,6 +1309,7 @@ def update_track23(module, cues, original):
 
 
 
+# Resolve cue geometry and update one 128-sector event module in isolation.
 def event_captions(track, data, current, original):
     sector = EVENT_SECTORS[track]
     base = sector*2048
@@ -1264,6 +1324,7 @@ def event_captions(track, data, current, original):
         if any(p["width"] > 256 for p in positions) and track not in (19,26):
             raise ValueError(f"Track {track} cue {number} exceeds 256 pixels")
         sizes = [(p["width"]+15)//16 for p in positions]
+        # Limit cue 24 to the nine fetches available beside the original actor.
         if track == 23 and number == "24":
             if len(lines) != 1:
                 raise ValueError("Track 23 cue 24 requires one line")

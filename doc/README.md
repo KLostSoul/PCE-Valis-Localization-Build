@@ -6,8 +6,14 @@
 
 1. [원본 판별 조건](original-cd-image-analysis.md)에서 디스크 배치와 일본어판 Track 02의 해시를 확인합니다. [빌드 절차](korean-localization-design.md#원본에서-빌드하기)에 따라 원본과 편집 소스로 BIN·CUE와 XDELTA 차분 패치를 만듭니다.
 2. [통합판 검산](korean-localization-design.md#v102-결과-확인)에서 출력한 Track 02와 전체 BIN을 대조합니다. 일반 진행용 통합판은 전투가 포함되며 오디오 트랙은 원본을 유지합니다.
-3. 편집한 내용에 따라 [스테이지 진입과 왼쪽 이동](korean-source-structure-map.md#스테이지-진입과-좌우-판정), [8·11·13번 보스방 낙하와 착지](original-scene-flow.md#보스방-낙하와-착지-확인), [보스 대화 48개](korean-boss-dialogue.md#최종판의-패킷-배치), [이벤트 자막 416개](korean-event-synchronization.md#최종판에서-읽은-시간표)를 확인합니다.
+3. 편집한 내용에 따라 [스테이지 진입과 좌우 이동](korean-source-structure-map.md#스테이지-진입과-좌우-판정), [8·11·13번 보스방 낙하와 착지](original-scene-flow.md#보스방-낙하와-착지-확인), [보스 대화 48개](korean-boss-dialogue.md#최종판의-패킷-배치), [이벤트 자막 416개](korean-event-synchronization.md#최종판에서-읽은-시간표)를 확인합니다.
 4. [Track 23 재생 검증](korean-event-synchronization.md#track-23-재생-검증)에서 원본 CG 대조 방법과 일반 자막의 VRAM 주소 공유 집계 기준을 확인합니다. 엔딩에서는 [유코의 이동](korean-event-synchronization.md#26번-자막의-표시-목록-전환), [엔딩곡의 두 줄 배치](korean-subtitle-timing.md#엔딩-대사와-노래의-경계), [마지막 두 크레딧 묶음](korean-graphics.md#제목과-엔딩-크레딧)을 구분해 확인합니다.
+
+## 수치 대조 기준
+
+- [조립 섹션 674개](korean-source-structure-map.md#v102-섹션-구성)는 WLA-DX의 삽입 단위입니다. [변경 섹터 305개](korean-localization-design.md#통합판의-변경-범위)는 일본어판과 완성된 한글판을 비교한 결과입니다.
+- [자막 464개](korean-subtitle-timing.md#편집할-파일-찾기)는 한글 SRT의 번호를 기준으로 셉니다. 한 자막에 두 줄이 있어도 한 개입니다. 23트랙의 CG 합성 자막 4개를 포함하며 크레딧 CSV의 90행은 별도로 셉니다.
+- 원본 분석 본문의 CPU 주소는 해당 프로그램과 뱅크가 적재된 시점에만 유효합니다. 코드 위치를 찾을 때는 [모듈 번호와 섹터](korean-source-structure-map.md#모듈별-시작-섹터)를 먼저 확인하세요.
 
 ## 한글판 제작과 편집
 

@@ -11,10 +11,12 @@ import caption_font
 from patch import mode1_checks
 
 
+# Make an editable copy of the user data without raw sector headers or parity.
 def payload(raw):
     return bytearray(extract.payload(raw))
 
 
+# Validate the release inventory, then collect the inputs for the requested stage.
 def sources(stage):
     baseline = json.loads((disc.ROOT / "Import/json/release-sources.json").read_bytes())
     expected_names = {f"Track {n}.srt" for n in (*range(10, 16), *range(18, 28))}
@@ -22,6 +24,7 @@ def sources(stage):
     expected_names.update(("00-riot-logo.png", "title-logo-ko-subtitle-refined.png"))
     if set(baseline) != expected_names:
         raise ValueError("Incorrect v1.0.2 source inventory")
+    # Keep the baseline beside each file so encoders can detect edits independently.
     changes = {}
     for name, expected in baseline.items():
         kind = "graphics" if name.endswith(".png") else "subtitles"
@@ -32,6 +35,7 @@ def sources(stage):
         changes[name] = (expected, data)
     if stage != "subtitles":
         from graphics import CREDITS
+        # The credits CSV drives both the opening title and the ending roll.
         changes[CREDITS.name] = (None, CREDITS.read_bytes())
     return changes
 
@@ -39,6 +43,7 @@ def sources(stage):
 def release_input_digest(template, changes):
     """Hash the assembled Track 02 template and editable assets, excluding source comments."""
     from caption_font import FONT_HEX, POSITIONS
+    # Sort by name so manifest ordering cannot change the reference digest.
     digest = sha256(template)
     for name in sorted(changes):
         digest.update(sha256(changes[name][1]).digest())
@@ -47,10 +52,13 @@ def release_input_digest(template, changes):
     return digest.hexdigest()
 
 
+# Apply asset edits to the assembled track and repair only the sectors they change.
 def apply_sources(native, track, changes, work):
     import graphics
     import subtitles
+    # Compare the template before asset generation to distinguish custom builds.
     reference = release_input_digest(track, changes) == disc.RELEASE_INPUT_SHA256
+    # Keep the original payload available for title tiles and Track 23 CG reconstruction.
     original = payload(native)
     current = payload(track)
     before = bytes(current)
@@ -63,6 +71,7 @@ def apply_sources(native, track, changes, work):
     subtitles.insert(current, changes, original)
     if len(current) != len(before):
         raise ValueError("Track 02 size changed")
+    # Payload offsets advance by 2048 bytes, while raw sectors advance by 2352.
     count = 0
     for offset in range(0, len(current), 2048):
         block = current[offset:offset+2048]
@@ -76,6 +85,7 @@ def apply_sources(native, track, changes, work):
         mode1_checks(sector)
         track[start:start+2352] = sector
         count += 1
+    # Enforce the release hash only for the exact release inputs.
     if reference:
         actual = sha256(track).hexdigest()
         if actual != disc.TRACK_SHA256:
@@ -87,6 +97,7 @@ def apply_sources(native, track, changes, work):
     return count
 
 
+# Run a complete build or exercise one encoder against a fresh assembly in memory.
 def main(stage="build"):
     descriptions = {
         "build": "원본에 패치와 SRT·PNG를 적용해 BIN·CUE·XDELTA를 만듭니다.",
@@ -115,6 +126,7 @@ def main(stage="build"):
     print(f"Checking {len(changes)} source files")
     disc.WORK.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=disc.WORK) as temp:
+        # Bind this stage's inputs and temporary workspace to the disc builder's callback.
         def apply(native, track):
             return apply_sources(native, track, changes, Path(temp))
 
@@ -122,6 +134,7 @@ def main(stage="build"):
             output = (args.output or disc.OUTPUT).resolve()
             if output != disc.OUTPUT and output.exists():
                 raise FileExistsError(f"{output} already exists. Select a new directory with --output.")
+        # Reopen the extracted files so both checks and builds use the same source bytes.
         resources = Path(temp) / "original-extracts"
         extract.extract(args.original, resources)
         native = extract.load_track(resources)

@@ -4,6 +4,8 @@
 
 스테이지 적재, 작업 레코드, 입력과 지형 판정, 개별 적과 보스의 상태 전이를 원본 프로그램별로 정리했다. 스테이지 ID와 한글판의 모듈 번호 100~107은 별개의 번호다.
 
+한글판에서는 [전투 모듈 8개의 대응표](korean-source-structure-map.md#모듈별-시작-섹터)를 먼저 확인한다. 원본의 표시 X를 그대로 읽으면 v1.0.2의 충돌·이동 한계 판정을 설명할 수 없다. [맵 X와 표시 버퍼의 분리](korean-source-structure-map.md#좌우-경계의-표시-보정)와 [내부 스테이지 8·11·13의 종료 판정](korean-source-structure-map.md#보스방-자동-스크롤-종료)은 전투 프로그램에 적용한 변경이다.
+
 ## 세부 항목
 
 - [06 · 게임플레이 제어 코드와 원본 텍스트](#chapter-06)
@@ -1509,7 +1511,7 @@ literal handler 교체와 다음 세 종류를 섞지 않았다.
 <a id="chapter-46"></a>
 ## 46 · 보스 대화 중의 task·입력 hold·메모리 소유권
 
-후속 [69번](#chapter-69)은6개 보스 대화의 stage별 task/source closure, camera2E 전송과 CDDA 대기의 선후 관계, 재사용 RAM·pattern과 원본 복원 순서까지 연결한다. 이 문서의 입력 hold만으로 메모리를 해제할 수 없다는 판정은 그대로 적용한다.
+후속 [69번](#chapter-69)은 6개 보스 대화의 stage별 task/source closure, camera2E 전송과 CDDA 대기의 선후 관계, 재사용 RAM·pattern과 원본 복원 순서까지 연결한다. 이 문서의 입력 hold만으로 메모리를 해제할 수 없다는 판정은 그대로 적용한다.
 
 추가 정적 분석. 보스 대화의 CDDA task가 실행되는 동안 게임 전체가 멈춰서 원본 버퍼를 빌릴 수 있는지, 원본의 검색·재생·task 복귀를 대조했다.
 
@@ -1649,14 +1651,14 @@ HUD 비트맵 업로드를 포함한 초기화 `$4399`의 확인된 호출자는
 
 대상은 [스테이지 ID 1·3·4·6·8·13의 보스 대화](original-scene-flow.md#보스-대화의-연결)다. 트랙 10~15의 각 대화에서 작업과 프레임별로 원본이 참조하는 패턴을 확인하고, 대화 뒤에 복원할 범위를 구분했다.
 
-원본 stage의 배치·startup 목록에서 시작해 생성되는 task를 닫았다. 변수 type 호출은 실제 placement 목록, startup 목록, camera 표, 무기 선택6093표에 연결했다. source가 설명되지 않은 allocation 호출은0개다. 일반 actor의 초기화·행동·피격·기존 projectile을 남겼으며, 입력 hold를 전체 task 정지로 취급하지 않았다. primary 도입의 상태와 handler 교체도 구분했다. 특히 stage3의 type35가 state7 geometry를 남긴 채 AA21로 옮겨가는 경우까지 포함한다. 이를 빼고 큰 빈 영역을 선언하지 않았다.
+원본 stage의 배치·startup 목록에서 시작해 생성되는 task를 닫았다. 변수 type 호출은 실제 placement 목록, startup 목록, camera 표, 무기 선택 6093표에 연결했다. source가 설명되지 않은 allocation 호출은 0개다. 일반 actor의 초기화·행동·피격·기존 projectile을 남겼으며, 입력 hold를 전체 task 정지로 취급하지 않았다. primary 도입의 상태와 handler 교체도 구분했다. 특히 stage3의 type35가 state7 geometry를 남긴 채 AA21로 옮겨가는 경우까지 포함한다. 이를 빼고 큰 빈 영역을 선언하지 않았다.
 
 5C8A/5C9B는 sound bank85를 매핑해 CA2F/D9BF를 호출한다. 같은 논리주소를 actor code bank84의 함수로 이어가면 잘못된 source가 섞인다. 두 wrapper의 REA와 보존한 mapping 계약으로 분리했다. 이 정정은 새 수명 집계 스크립트의 문맥 처리이며 REA decoder 수정이 아니다.
 
 <a id="chapter-69-카메라의-추가8kb-전송-두-개"></a>
 ### 카메라의 추가8KB 전송 두 개
 
-카메라 task15는 B998/B9BD에서 task2E 두 개를 만들고, 모두 성공한 뒤 BA49에서 CDDA task6A를 만든다. task2E의 source는 아래 두 bank, 목적지는 각각 VRAM byteC000..DFFF와E000..FFFF다. 초기 stage 적재52개와는 별도의 전송이다.
+카메라 task15는 B998/B9BD에서 task2E 두 개를 만들고, 모두 성공한 뒤 BA49에서 CDDA task6A를 만든다. task2E의 source는 아래 두 bank, 목적지는 각각 VRAM byteC000..DFFF와E000..FFFF다. 초기 stage 적재 52개와는 별도의 전송이다.
 
 | stage | program sector | Track | source bank-table index | 물리 source bank |
 |---:|---:|---:|---|---|
@@ -1667,18 +1669,18 @@ HUD 비트맵 업로드를 포함한 초기화 `$4399`의 확인된 호출자는
 |8|3714|14|28 /29|7C /7D|
 |13|4226|15|28 /29|7C /7D|
 
-task2E 전체 REA의 A7B7..A856은 첫 호출부터256B를 복사한다. 누적량이2000h가 되기 전에 검사하므로32회 복사로8192B를 채우고33번째 호출에서 제거된다. 모든 task가 각 normal dispatcher pass에 한 번씩 처리되는 계약을 사용했다. 생성 순서로 한 pass 차이를 허용해도34pass다.
+task2E 전체 REA의 A7B7..A856은 첫 호출부터 256B를 복사한다. 누적량이 2000h가 되기 전에 검사하므로 32회 복사로 8192B를 채우고 33번째 호출에서 제거된다. 모든 task가 각 normal dispatcher pass에 한 번씩 처리되는 계약을 사용했다. 생성 순서로 한 pass 차이를 허용해도 34pass다.
 
-여섯 camera CDDA 인자는 모두 bit80이 켜져 있다. 6A 원본 REA의 B7E7은 counter78h를 설정하며120회의 task 처리 뒤 검색으로 넘어간다. 두2E를 만들지 못하면 camera는 CDDA 생성 전에 종료한다. 따라서 정상 camera-triggered voice 재생 시점에는 두 전송이 끝났고 그16KB source의 마지막 소비도 끝났다. 이것은 **task 갱신 횟수**의 선후 관계이며 고정120/60초라는 실시간 주장이 아니다.
+여섯 camera CDDA 인자는 모두 bit80이 켜져 있다. 6A 원본 REA의 B7E7은 counter78h를 설정하며 120회의 task 처리 뒤 검색으로 넘어간다. 두 2E를 만들지 못하면 camera는 CDDA 생성 전에 종료한다. 따라서 정상 camera-triggered voice 재생 시점에는 두 전송이 끝났고 그 16KB source의 마지막 소비도 끝났다. 이것은 **task 갱신 횟수**의 선후 관계이며 고정 120/60초라는 실시간 주장이 아니다.
 
-code80..84, sound85와86/87자료, background12..15, placement26/27, palette31, player21, ordinary animation source, dynamic graphics18/20을 함께 대조했다. 선택한 camera source pair와 이 continuing reader들의 교집합은 없다. 이16KB는 대화 단계에서만 빌릴 수 있고, 다음2E·stage 초기화·retry가 읽기 전에 원본 바이트를 복원해야 한다. 기존76의 HUD source prefix3584B도 별도로 사용할 수 있다.
+code80..84, sound85와 86/87자료, background12..15, placement26/27, palette31, player21, ordinary animation source, dynamic graphics18/20을 함께 대조했다. 선택한 camera source pair와 이 continuing reader들의 교집합은 없다. 이 16KB는 대화 단계에서만 빌릴 수 있고, 다음 2E·stage 초기화·retry가 읽기 전에 원본 바이트를 복원해야 한다. 기존 76의 HUD source prefix3584B도 별도로 사용할 수 있다.
 
 <a id="chapter-69-대화-단계의-보수적-pattern-범위"></a>
 ### 대화 단계의 보수적 pattern 범위
 
-아래 VRAM 상위 cell은16×16sprite 정렬128B 단위지만, BG 글꼴의8×8pattern 네 개로도 사용할 수 있다. 일반 효과·player·수동 pattern70 생성과 dynamic0C 전송을 보호하기 위해 byte6000..BFFF는 이 상위 pool에서 전부 제외했다. BG 빈 pattern은 실제 보이는 맵만이 아니라 해당 stage의 **256개 metatile 정의 전체**와 sprite source를 대조했다.
+아래 VRAM 상위 cell은 16×16sprite 정렬 128B 단위지만, BG 글꼴의 8×8pattern 네 개로도 사용할 수 있다. 일반 효과·player·수동 pattern70 생성과 dynamic0C 전송을 보호하기 위해 byte6000..BFFF는 이 상위 pool에서 전부 제외했다. BG 빈 pattern은 실제 보이는 맵만이 아니라 해당 stage의 **256개 metatile 정의 전체**와 sprite source를 대조했다.
 
-| stage | C000..FFFF에서 소비·작성 제외 cell | 별도 BG 빈8×8pattern | 합친16×16 4bpp 글리프 용량 |
+| stage | C000..FFFF에서 소비·작성 제외 cell | 별도 BG 빈 8×8pattern | 합친 16×16 4bpp 글리프 용량 |
 |---:|---:|---:|---:|
 |1|8|152|46|
 |3|6|18|10|
@@ -1689,19 +1691,19 @@ code80..84, sound85와86/87자료, background12..15, placement26/27, palette31, 
 
 이 수는 가능한 모든 actor를 같은 frame에 봤다는 수치도, 더 큰 공간이 절대로 없다는 최적해도 아니다. 기존 actor·death geometry를 보존한 source 합집합으로부터 얻은 안전한 하한이다. stage3은 type35의 남은 state7을 제외하지 않아 다른 단계보다 작다.
 
-원본51F7/52D0는 blank entry까지64개 SAT를 모두 재작성한다. **고정적으로 쓰지 않는 SAT 슬롯은0개**다. 실제 actor가 항상64개 보인다는 뜻은 아니다. 자막을 BG로 출력하면 위 pattern pool을 사용하면서 원본 SAT를 그대로 유지할 수 있다. sprite 방식은 native ready 생성 뒤의 명시적인 슬롯 할당·병합이 필요하며 임의의 빈 entry를 덮어쓰는 방식은 적용하지 않는다.
+원본 51F7/52D0는 blank entry까지 64개 SAT를 모두 재작성한다. **고정적으로 쓰지 않는 SAT 슬롯은 0개**다. 실제 actor가 항상 64개 보인다는 뜻은 아니다. 자막을 BG로 출력하면 위 pattern pool을 사용하면서 원본 SAT를 그대로 유지할 수 있다. sprite 방식은 native ready 생성 뒤의 명시적인 슬롯 할당·병합이 필요하며 임의의 빈 entry를 덮어쓰는 방식은 적용하지 않는다.
 
 <a id="chapter-69-원본까지-되돌리는-구체적인-참조-배정"></a>
 ### 원본까지 되돌리는 구체적인 참조 배정
 
 원본 보관에 필요한 공간은 16×16 글리프 수에 따라 달라진다. 16개를 쓰면 패턴 2,048바이트와 BAT 64워드(128바이트)를 합쳐 2,176바이트가 필요하다. 스테이지 3에서 보수적으로 잡은 10개 기준은 1,360바이트다. 두 경우 모두 원본 자료 소비가 끝난 뱅크 `$76`의 오프셋 `$0000..$0DFF`(3,584바이트)에 들어간다.
 
-두 camera source bank의16KB는 글꼴·cue cache로 사용할 수 있다. 다만 그대로 전투를 재개하면 원본이 font 바이트를 다시 읽을 수 있으므로 다음 순서가 필요하다.
+두 camera source bank의 16KB는 글꼴·cue cache로 사용할 수 있다. 다만 그대로 전투를 재개하면 원본이 font 바이트를 다시 읽을 수 있으므로 다음 순서가 필요하다.
 
 1. 자막 영역 아래에서 원본 BAT writer가 쓰려던 최신 값을 유지하고, 종료 때 그 값을 복원한다. 장면 시작 때의 오래된 BAT snapshot만 되돌리지 않는다.
 2. 자막을 참조하는 BG/SAT hardware 세대가 끝날 때까지 pattern을 유지한다.
 3. 보관한 원본 pattern 바이트를 VRAM에 복원한다. C000..FFFF는 다시 원래 camera 그림과 같아진다.
-4. 그 원래 VRAM 두8KB를 VDC read로 source bank 두 개에 돌려 읽는다.2E가 byte-exact 복사였으므로 덮어쓴16KB RAM도 복구된다.
+4. 그 원래 VRAM 두 8KB를 VDC read로 source bank 두 개에 돌려 읽는다.2E가 byte-exact 복사였으므로 덮어쓴 16KB RAM도 복구된다.
 5. 복구가 끝난 뒤 도입 hold·후속 music 검색·전투·retry·다음 소비를 허용한다.
 
 이 절차는 원본 복구 중 CD를 읽지 않는다. 단순히 cache pointer를 버리는 것을 복원으로 취급하지 않았다. pattern 전송·bank 변경·port 상태의 직렬화는 [71번](original-graphics-video.md#chapter-71)과 함께 적용한다. 이 page와 절차는 분석용 참조 배정이며 자막 엔진이나 ROM 패치를 설치한 결과가 아니다.
@@ -1709,6 +1711,6 @@ code80..84, sound85와86/87자료, background12..15, placement26/27, palette31, 
 <a id="chapter-69-무기-선택과-파생-task의-추가-대조"></a>
 ### 무기 선택과 파생 task의 추가 대조
 
-56AF allocator wrapper의 A는 단일 CFG 문맥의 a_before 값으로 닫지 않았다. 74ED는7589의5종 무기 선택을, 나머지 직접 호출자는 각 상수 type을 전달한다. 추가 REA로 공통 무기 생성 루틴과 그 파생 task, cleanup 경로를 포함했다. 48개 caller-selected table과642개 원본 frame의 별도 추가 source 목록을 이전 object-animation 스냅샷에 합쳐 소비 집계를 수행한다. 숫자는6개 프로그램 각각의 원본 위치를 보존한 집계다.
+56AF allocator wrapper의 A는 단일 CFG 문맥의 a_before 값으로 닫지 않았다. 74ED는 7589의 5종 무기 선택을, 나머지 직접 호출자는 각 상수 type을 전달한다. 추가 REA로 공통 무기 생성 루틴과 그 파생 task, cleanup 경로를 포함했다. 48개 caller-selected table과 642개 원본 frame의 별도 추가 source 목록을 이전 object-animation 스냅샷에 합쳐 소비 집계를 수행한다. 숫자는 6개 프로그램 각각의 원본 위치를 보존한 집계다.
 
-공통 파생 루틴은11522에서 얻은 REA 명령을 다른 프로그램에 무조건 적용하지 않고, 사용하는 모든 명령의 바이트가6개 원본 프로그램에서 동일한지 검사한다. 여섯 stage의 유효 handler root 누락, source가 없는 reachable70E4 호출, 설명되지 않은 allocation 호출은 모두0개다. 보완 후에도 위 VRAM 하한은 그대로다. 완료 계약 검증은 원본 frame·timeline·bank source 해시와 복원 불변식을 검사한다. 복원 검사는 정적 바이트 모델이며 실행 캡처가 아니다.
+공통 파생 루틴은 11522에서 얻은 REA 명령을 다른 프로그램에 무조건 적용하지 않고, 사용하는 모든 명령의 바이트가 6개 원본 프로그램에서 동일한지 검사한다. 여섯 stage의 유효 handler root 누락, source가 없는 reachable70E4 호출, 설명되지 않은 allocation 호출은 모두 0개다. 보완 후에도 위 VRAM 하한은 그대로다. 완료 계약 검증은 원본 frame·timeline·bank source 해시와 복원 불변식을 검사한다. 복원 검사는 정적 바이트 모델이며 실행 캡처가 아니다.

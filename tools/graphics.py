@@ -17,6 +17,7 @@ CARDS = (
 )
 
 
+# Crop a monochrome card to the visible area and encode its nonempty BAT rows.
 def card_data(path, page, tiles):
     with Image.open(path) as source:
         rgba = source.convert("RGBA")
@@ -34,11 +35,12 @@ def card_data(path, page, tiles):
     for row in range(30):
         masks = [pixels.crop((col * 8, row * 8, col * 8 + 8, row * 8 + 8)).tobytes()
                  for col in range(32)]
+        # Keep internal blank cells so the row's first and last marks stay aligned.
         columns = [col for col, mask in enumerate(masks) if any(mask)]
         if not columns:
             continue
         start, end = columns[0], columns[-1]
-        # BIOS $C950 writes tile $700 + byte for header $04.
+        # The $04 row handler at $C950 adds $700 to each tile index.
         table.extend((4, start, page + row))
         for mask in masks[start:end + 1]:
             index = tiles.setdefault(mask, len(tiles))
@@ -51,6 +53,7 @@ def card_data(path, page, tiles):
     return bytes(table), rows
 
 
+# Expand each one-bit mask into the four planes of a white background tile.
 def patterns(tiles):
     # Pixel index 15 follows the existing white credit palette and its fades.
     return b"".join(bytes(value for row in mask for value in (row, row)) * 2
@@ -63,6 +66,7 @@ def compress(data):
     stream = bytearray()
     at = 0
     while at < len(data):
+        # Reserve one flag byte for each group of up to eight tokens.
         flags = len(stream)
         stream.append(0)
         for bit in range(8):
@@ -73,6 +77,7 @@ def compress(data):
             max_length = min(18, len(data) - at)
             match = 0
             if max_length >= 3:
+                # Search recent matches first and stay within the decoder's history window.
                 for source in reversed(index.get(key, ())):
                     if at - source > 4096:
                         break
@@ -105,6 +110,7 @@ PALETTE = 3074 * PAYLOAD
 LOGO = {row * 32 + col for row in range(3, 18) for col in range(4, 28)}
 
 
+# Map display RGB values back to indices within one 16-color palette.
 def palette_map(words):
     colors = {}
     for index, color in enumerate(words):
@@ -114,6 +120,7 @@ def palette_map(words):
     return colors
 
 
+# Interleave the two plane pairs of one 8-by-8 title tile in VDC order.
 def tile_bytes(pixels):
     planes = [[0] * 8 for _ in range(4)]
     for y in range(8):
@@ -124,6 +131,7 @@ def tile_bytes(pixels):
     return bytes(v for pair in (0, 2) for y in range(8) for v in (planes[pair][y], planes[pair + 1][y]))
 
 
+# Fit the translated logo into the original tile and palette budgets.
 def encode_title(art, old_tiles, old_bat, words):
     if old_bat[:2] != b"\x20\x20":
         raise ValueError("Native title BAT is not 32×32")
@@ -137,6 +145,7 @@ def encode_title(art, old_tiles, old_bat, words):
     gold[12] = 0x00F8
     colors = {0: palette_map(gold), 14: palette_map(words[14 * 16:15 * 16])}
     bat = list(unpack("<1024H", old_bat[2:]))
+    # Only recycle patterns that no cell outside the logo still references.
     used = {bat[i] & 4095 for i in range(1024) if i not in LOGO}
     pool = iter(sorted({bat[i] & 4095 for i in LOGO} - used))
     with Image.open(art) as image:
@@ -151,6 +160,7 @@ def encode_title(art, old_tiles, old_bat, words):
         raise ValueError("Logo crosses into the native English subtitle")
     sheet = Image.new("RGBA", (192, 120))
     sheet.paste(artwork.crop((0, 0, 192, 119)), (0, 1))
+    # Deduplicate encoded patterns after selecting a palette for each BAT cell.
     generated = {}
     for row in range(15):
         for col in range(24):
@@ -178,6 +188,7 @@ def encode_title(art, old_tiles, old_bat, words):
     return generated, bat
 
 
+# Install title graphics and rebuild the opening cards from their two tile groups.
 def insert(original, data, changes, work, sources):
     path = work / ART.name
     path.write_bytes(sources[path.name][1])
@@ -189,6 +200,7 @@ def insert(original, data, changes, work, sources):
         data[offset:offset+32] = pattern
     data[BAT:BAT+2050] = pack("<BB1024H", 32, 32, *bat)
     first_slots = {}
+    # A single edited card can change shared pattern numbers throughout its group.
     rebuild_cards = any(name in changes for name, *_ in CARDS)
     second_page, _ = decode(original[SECOND_TILES:SECOND_TILES+SECOND_SIZE], TILE_PAGE_SIZE)
     groups = [{}, {}]
@@ -204,6 +216,7 @@ def insert(original, data, changes, work, sources):
         code = data[pointer:pointer+8]
         if code[::4] != b"\xa9\xa9" or code[2:4] != b"\x85\xf8" or code[6:] != b"\x85\xf9":
             raise ValueError(f"Unexpected pointer for {name}")
+        # For unchanged cards, verify the installed row structure and reuse its tile IDs.
         if not rebuild_cards:
             installed = base + code[1] + 256*code[5]
             masks = list(groups[index >= 4])
@@ -227,6 +240,7 @@ def insert(original, data, changes, work, sources):
             if data[installed+cursor] != 255:
                 raise ValueError(f"{name} BAT terminator missing")
             continue
+        # Relocate edited row lists within the reserved bank and patch both pointer bytes.
         if address + len(table) > 0xAF00:
             raise ValueError("Opening BAT exceeds bank")
         data[pointer+1] = address & 255
@@ -245,6 +259,7 @@ def insert(original, data, changes, work, sources):
     prefix = patterns(groups[1])
     second = prefix + second_page[len(prefix):]
     encoded = compress(second)
+    # If the original suffix prevents a fit, retry with a zero-filled unused tail.
     if len(encoded) > SECOND_SIZE:
         second = prefix.ljust(TILE_PAGE_SIZE, b"\0")
         encoded = compress(second)
@@ -266,6 +281,7 @@ def ending_credits(data, raw):
     required = {"track", "entry", "source_address", "japanese", "korean"}
     if len(set(columns)) != len(columns) or set(columns) - {"delay_before"} != required:
         raise ValueError("Invalid credit CSV columns (only delay_before is optional)")
+    # Keep the opening title row separate from the numbered ending entries.
     rows = []
     try:
         for row in reader:
@@ -336,6 +352,7 @@ def ending_credits(data, raw):
         data[start:start+24] = pack(">12H", *((r >> (128-cell*16)) & 65535 for r in scanlines))
     parts = []
     used = {}
+    # Emit delays and text tokens in display order, tracking half-width cells.
     for i,row in enumerate(rows[1:],1):
         delay = int(row.get("delay_before") or delays.get(i, 1))
         if not 0 <= delay <= 255:
@@ -380,6 +397,7 @@ def ending_credits(data, raw):
         raise ValueError(f"Ending credits need {len(packed)}/3744 font bytes and {len(text)}/{len(original)} text bytes")
     data[base+0xa0:base+0xa0+len(packed)] = packed
     data[base+0x523f:stop] = text.ljust(len(original),b"\0")
+    # Follow the installed tokens back to the font and verify each control record.
     at = base+0x523f
     for part in parts:
         if isinstance(part, bytes):

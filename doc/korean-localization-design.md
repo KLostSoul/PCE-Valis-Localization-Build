@@ -6,7 +6,7 @@
 
 ## 준비 파일
 
-- Python 3.11 이상과 Pillow, [WLA-DX](../tools/wla_dx_v10.7/)의 Windows용 조립기와 링커를 사용합니다.
+- Windows 64비트에서 Python 3.11 이상과 Pillow 12.3.0, [WLA-DX](../tools/wla_dx_v10.7/)의 Windows용 조립기와 링커를 사용합니다.
 - 일본어 원본은 CUE와 연결된 단일 IMG·BIN 또는 분할 BIN을 준비합니다. CloneCD는 이름이 같은 CCD·IMG·SUB 세 파일을 사용합니다. [디스크 판별 조건](original-cd-image-analysis.md)을 확인하세요.
 - [편집 소스](../Import/README.md)에는 ASM·INC, 한글 SRT 16개, PNG 8장, 크레딧 CSV, 글꼴과 설정이 들어 있습니다.
 
@@ -14,14 +14,14 @@
 
 전체 빌드와 자막·그래픽 검사는 [HEX 글꼴](../Import/font/README.md)을 사용합니다. 현재 번역은 [갈무리에서 변환한 글꼴](../Import/font/README.md)을 사용하므로 빌드에 BIOS가 필요 없습니다. 빌더는 시스템 카드의 내용을 수정하지 않습니다. 에뮬레이터에서 CD를 재생할 때 필요한 시스템 카드 설정은 빌드와 별개입니다. [글꼴 처리기](../tools/caption_font.py)는 한글 11,172자와 ASCII 95자를 각각 11행으로, 추가 문자 28자를 각각 12행으로 읽습니다.
 
-이벤트 자막에서 ASCII 기호와 영문은 전각 키를 먼저 찾고 없으면 입력 문자 자체의 HEX를 찾습니다. 두 키에 모두 없는 경우에만 BIOS 글꼴을 조회합니다. HEX에 없는 문자가 있으면 `--bios`로 System Card 3.0 파일을 지정해 지원되는 글자를 보충할 수 있습니다. 지정한 경우에만 SHA-256 `e11527b3b96ce112a037138988ca72fd117a6b0779c2480d9e03eaebece3d9ce`를 확인합니다.
+이벤트 자막에서 ASCII 기호와 영문은 전각 키를 먼저 찾고 없으면 입력 문자 자체의 HEX를 찾습니다. 두 키에 모두 없고 `--bios`를 지정했을 때만 시스템 카드에서 해당 글자를 찾습니다. 별도 지정이 없으면 누락된 글자를 알리고 빌드를 중단합니다. HEX에 없는 문자가 있으면 `--bios`로 System Card 3.0 파일을 지정해 지원되는 글자를 보충할 수 있습니다. 지정한 경우에만 SHA-256 `e11527b3b96ce112a037138988ca72fd117a6b0779c2480d9e03eaebece3d9ce`를 확인합니다.
 
 ## 원본에서 빌드하기
 
 빌더는 `img` 바로 아래부터 깊이 제한 없이 모든 하위 폴더의 CUE·CCD를 검사합니다. 같은 미디어 파일을 같은 순서로 참조하는 유효한 후보는 한 세트로 셉니다. 유효한 원본이 여러 세트이면 `--original`로 하나를 지정하세요. 아래 명령은 기본 산출물을 보존하기 위해 새 출력 폴더를 지정합니다.
 
 ```powershell
-python -m pip install Pillow
+python -m pip install Pillow==12.3.0
 python tools/build.py --output outputs/Valis-Korean-Edit01
 ```
 
@@ -38,9 +38,15 @@ python tools/build.py --output outputs/Valis-Korean-Edit01
 
 단독 추출은 `python tools/extract.py`로 실행합니다. 매번 `temp` 아래에 새 작업 폴더를 만들고 종료 시 지우므로 같은 명령을 반복할 수 있습니다. `export`의 원본 자료는 남습니다. 섹터 부가 데이터(`track02-sector-framing.bin`), 오프닝 타일 두 묶음과 추출 명세(`extraction.json`)를 보존하려면 `--output temp/extract-02`처럼 아직 없는 폴더를 지정합니다. 단독 추출에서는 ASM을 조립하지 않습니다. 전체 빌드의 `--output`은 완성된 BIN·CUE·XDELTA를 둘 폴더입니다. 기본 `outputs` 외의 경로를 지정할 때는 아직 존재하지 않는 폴더를 사용하세요.
 
+### 단계별 검증과 출력 교체
+
+`build.release_input_digest`는 조립한 RAW 트랙으로 SHA-256 계산을 시작합니다. 이어 파일명순으로 SRT·PNG·크레딧 CSV 각각의 SHA-256을 32바이트씩 넣고 HEX 글꼴과 좌표 JSON의 해시를 순서대로 넣습니다. 기준값은 `77ec2c36da4b1bb6a4fb1aa9cb9be189a01edb195bf0ba85878be71724ceb5e4`입니다. 주석만 고쳐 조립 결과와 입력 파일이 같으면 기준값도 같습니다.
+
+`patch.publish_release`는 출력 폴더 안에 임시 디렉터리를 만들고 세 파일을 복사해 검산합니다. 기존 파일을 임시 이름으로 보관한 뒤 BIN, XDELTA, CUE 순서로 설치합니다. 교체 도중 오류가 나면 새로 설치한 파일을 제거하고 기존 파일을 복원합니다. BIN이 가상 드라이브에 연결돼 잠긴 경우 마운트를 해제한 뒤 다시 빌드하세요.
+
 ## 통합판의 변경 범위
 
-기준 일본어 IMG와 통합판을 2,352바이트씩 대조하면 Track 02의 12,954개 섹터 중 305개가 다릅니다. 섹터 헤더와 EDC·ECC를 포함한 RAW 기준입니다. Track 02 앞뒤의 오디오 데이터는 기준 원본과 일치합니다.
+기준 일본어 IMG와 통합판을 2,352바이트씩 대조하면 Track 02의 12,954개 섹터 중 305개가 다릅니다. 섹터 헤더와 EDC·ECC를 포함한 RAW 기준입니다. 사용자 데이터만 비교하면 294,981바이트가 달라집니다. 빌드 로그의 `Generated assets in 100 data sectors`는 조립 직후와 편집 자료 삽입 직후를 비교한 수치입니다. 두 집계는 비교 대상이 달라 서로 더하지 않습니다. Track 02 앞뒤의 오디오 데이터는 기준 원본과 일치합니다.
 
 | 구간 | 트랙 또는 모듈 순서 | 각 구간에서 바뀐 섹터 수 |
 |---|---|---|

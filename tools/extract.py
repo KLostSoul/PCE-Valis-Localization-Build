@@ -21,9 +21,11 @@ BAT_RECIPE = ROOT / "Import/json/scene-bats.json"
 PAYLOAD_SIZE = 2048
 
 
+# Decode a Valis LZ stream and return the bytes consumed including its header.
 def decode(data, length):
     if not 0 < length <= 65536:
         raise ValueError("Unexpected decompressed size")
+    # Seed the 4 KiB history with the same repeated byte runs as the game.
     ring = bytearray(b"".join(bytes([i])*13 for i in range(256)))
     ring.extend(bytes(range(256)) + bytes(reversed(range(256))) + bytes(128) + b" "*128)
     output = bytearray()
@@ -43,6 +45,7 @@ def decode(data, length):
                 cursor += 2
                 read = low | (high & 0xf0) << 4
                 size = (high & 15) + 3
+            # Copy one byte at a time so a match may reuse bytes it just produced.
             for i in range(size):
                 if not literal:
                     value = ring[(read+i) & 4095]
@@ -53,6 +56,7 @@ def decode(data, length):
                     return bytes(output), cursor
 
 
+# Decode an 8-by-8 background pattern into four-bit palette indices.
 def read_tile(data, number):
     start = (number & 0x7ff)*32
     pixels = []
@@ -71,11 +75,13 @@ TILE_PAGE_SIZE = 8192
 TITLE_BAT_OFFSET = 2946 * 2048
 
 
+# Translate a Track 18 CPU address into the opening module's payload offset.
 def opening_code(iso, address, size):
     start = OPENING_MODULE + address - 0x4000
     return iso[start:start + size]
 
 
+# Replay the verified clear and draw records for one 32-by-32 BAT page.
 def opening_card_bat(iso, clear_call, pointer, draw_call, table, size, page):
     fill = bytes.fromhex("a9 00 85 d0 a9 00 85 d1 a9 00 85 d4 a9 04 85 d5 "
                          "a9 ff 8d 76 28 a9 00 8d 77 28 20 0c 58")
@@ -85,6 +91,7 @@ def opening_card_bat(iso, clear_call, pointer, draw_call, table, size, page):
             or opening_code(iso, pointer, len(source)) != source
             or opening_code(iso, draw_call, 3) != b"\x20\x7a\x58"):
         raise ValueError(f"Unexpected original opening-card BAT setup at ${draw_call:04X}")
+    # Start with the clear tile and replace only the spans named by the row list.
     records = opening_code(iso, table, size)
     words = [0x00FF] * (32 * 32)
     cursor = 0
@@ -106,10 +113,12 @@ def opening_card_bat(iso, clear_call, pointer, draw_call, table, size, page):
     return pack("<1024H", *words)
 
 
+# Reconstruct the first opening page from the RIOT logo draw list.
 def riot_bat(iso):
     return opening_card_bat(iso, 0x8759, 0x876C, 0x8774, 0x8572, 69, 0)
 
 
+# Strip the two dimension bytes from the original title tile map.
 def title_bat(iso):
     block = iso[TITLE_BAT_OFFSET:TITLE_BAT_OFFSET + 2050]
     if len(block) != 2050 or block[:2] != b"\x20\x20":
@@ -117,10 +126,12 @@ def title_bat(iso):
     return bytes(block[2:])
 
 
+# Read the validated Japanese Track 02 as contiguous user data.
 def extract_data_track(original):
     return payload(patch.extract_track02(original))
 
 
+# Join the 2048 user bytes of each raw Mode 1 sector in disc order.
 def payload(raw):
     sector_size = patch.RAW_SIZE
     payload_start, payload_end = patch.PAYLOAD_START, patch.PAYLOAD_END
@@ -130,6 +141,7 @@ def payload(raw):
     )
 
 
+# Generate the 52 scene tile maps from their tile bases and palette recipes.
 def scene_bat_assets(iso):
     rules = json.loads(BAT_RECIPE.read_bytes())
     if len(rules) != 52:
@@ -140,6 +152,7 @@ def scene_bat_assets(iso):
                 ("scene-bat-initial-bank-templates", "scene-bat-palette-flow-templates")
                 or path.suffix != ".bat"):
             raise ValueError(f"Invalid scene BAT path: {name}")
+        # Packed palette pairs assign the low nibble to the earlier tile.
         if "offset" in rule:
             pos = rule["offset"]
             palettes = [v for b in iso[pos:pos+128] for v in (b & 15, b >> 4)]
@@ -149,6 +162,7 @@ def scene_bat_assets(iso):
         yield name, bat, rule["sha256"]
 
 
+# Check every scene map for conflicts before creating missing files.
 def write_scene_bats(iso, output):
     assets = list(scene_bat_assets(iso))
     for name, data, expected in assets:
@@ -167,10 +181,12 @@ def write_scene_bats(iso, output):
     return {name: expected for name, _, expected in assets}
 
 
+# Export only the scene maps derived from the selected disc.
 def extract_scene_bats(original, output):
     write_scene_bats(extract_data_track(original), output)
 
 
+# Reuse identical exports and reject conflicting files without replacing them.
 def write_verified_export(path, data, expected=None):
     digest = sha256(data).hexdigest()
     if expected is not None and digest != expected:
@@ -186,6 +202,7 @@ def write_verified_export(path, data, expected=None):
     return digest
 
 
+# Decode the first wide Track 23 tile bank and verify its compressed extent.
 def write_track23_tiles(iso, decode):
     # Native program 1794 calls the LZ decoder at $7E70 with this stream.
     start, size = 0x391000, 4954
@@ -212,6 +229,7 @@ def original_regions():
     yield BIN_OUTPUT / "track23-ending-credits-original-sjis.bin", patch.EVENT_SECTORS[23] * PAYLOAD_SIZE + 0x523F, 2199
 
 
+# Export the requested program and asset ranges and record their content hashes.
 def write_regions(iso, only=None):
     # The entire ISO has already been authenticated against the Japanese disc.
     known = {
@@ -229,6 +247,7 @@ def write_regions(iso, only=None):
     return hashes
 
 
+# Save the Japanese data track without the raw sector framing.
 def write_track02_iso(iso):
     return write_verified_export(
         TRACK02_ISO_OUTPUT, iso,
@@ -236,6 +255,7 @@ def write_track02_iso(iso):
     )
 
 
+# Compare decoded pixels so different PNG compression settings remain acceptable.
 def write_screen_png(path, screen):
     from PIL import Image
 
@@ -253,6 +273,7 @@ def write_screen_png(path, screen):
     return sha256(path.read_bytes()).hexdigest()
 
 
+# Reconstruct opening and title maps and render reference screens from disc tiles.
 def write_logo_assets(iso):
     from PIL import Image
 
@@ -275,6 +296,7 @@ def write_logo_assets(iso):
     if consumed != size:
         raise ValueError("Unexpected original second credit tile stream length")
     first_tiles = iso[first:first + 8192]
+    # Each tuple identifies the original clear, pointer and draw sites plus the row list.
     credit_cards = (
         (0x8981, 0x89A3, 0x89AB, 0x8423, 129, 32, "aa8b4fc61cf4f5dbc226fc406cbc47c0d2aa0d3f7442737f5505d39f9dc78dc8"),
         (0x8B0C, 0x8B2B, 0x8B36, 0x84A4, 65, 32, "9df35c732584673e68adfd9d412e7ad15b2642d82426c76879ae8348d667df11"),
@@ -289,6 +311,7 @@ def write_logo_assets(iso):
         name = f"opening-credits-{number:02d}-original"
         bat_hashes[f"{name}.bat"] = write_verified_export(OPENING_BAT_OUTPUT / f"{name}.bat", bat, expected)
         bat = (OPENING_BAT_OUTPUT / f"{name}.bat").read_bytes()
+        # Cards 1 through 3 use the raw page. Cards 4 through 6 use the decoded page.
         tiles = first_tiles if number < 4 else later_tiles
         screen = Image.new("L", (256, 256))
         for index, word in enumerate(unpack("<1024H", bat)):
@@ -301,6 +324,7 @@ def write_logo_assets(iso):
             screen.paste(tile, ((index % 32) * 8, (index // 32) * 8))
         out = OPENING_GFX_OUTPUT / f"{name}.png"
         png_hashes[out.relative_to(ROOT).as_posix()] = write_screen_png(out, screen)
+    # Reconstruct the title from its own pattern bank and per-entry palette numbers.
     tile_start = 2 * PAYLOAD_SIZE
     tiles = iso[tile_start:tile_start + 28 * PAYLOAD_SIZE]
     palette_start = 3074 * PAYLOAD_SIZE
@@ -325,10 +349,12 @@ def write_logo_assets(iso):
     return bat_hashes, png_hashes
 
 
+# Forward the selected disc and extraction directory to the resource exporter.
 def extract(original, output):
     extract_resources(original, output)
 
 
+# Separate reusable exports from the framing and manifest needed for reconstruction.
 def extract_resources(original, output):
     if output.exists():
         raise FileExistsError(output)
@@ -342,6 +368,7 @@ def extract_resources(original, output):
         stage = Path(temporary) / "original-extracts"
         stage.mkdir()
 
+        # Record a staged asset's digest under its path relative to the extraction root.
         def write(path, data, expected=None):
             digest = sha256(data).hexdigest()
             if expected is not None and digest != expected:
@@ -353,6 +380,7 @@ def extract_resources(original, output):
 
         write("track02-sector-framing.bin", framing)
         track02_iso_hash = write_track02_iso(iso)
+        # Read back the persistent ISO before deriving the remaining assets.
         iso = TRACK02_ISO_OUTPUT.read_bytes()
         if sha256(iso).hexdigest() != track02_iso_hash:
             raise ValueError("Extracted Track 02 ISO failed readback")
@@ -392,18 +420,21 @@ def load_track(output):
     """Construct the patch input exclusively from the extracted track and its framing."""
     manifest = json.loads((output / "extraction.json").read_bytes())
 
+    # Verify each file against the extraction manifest before using its contents.
     def read(path, expected):
         data = path.read_bytes()
         if sha256(data).hexdigest() != expected:
             raise ValueError(f"Extracted file changed: {path}")
         return data
 
+    # Look up persistent exports by project-relative path in the appropriate hash table.
     def exported(path, key):
         return read(path, manifest[key][path.relative_to(ROOT).as_posix()])
 
     if manifest["track02_raw_sha256"] != patch.ORIGINAL_TRACK_SHA256:
         raise ValueError("Unexpected Track 02 in extraction manifest")
     iso = bytearray(exported(TRACK02_ISO_OUTPUT, "exported_iso_sha256"))
+    # Restore regions in declaration order so nested Track 23 data is applied last.
     for path, start, size in original_regions():
         region = exported(path, "exported_bin_sha256")
         memoryview(iso)[start:start + size] = region
@@ -424,6 +455,7 @@ def load_track(output):
     title = "title-screen-original.bat"
     iso[TITLE_BAT_OFFSET+2:TITLE_BAT_OFFSET+2050] = read(
         OPENING_BAT_OUTPUT / title, manifest["logo_bat_sha256"][title])
+    # Interleave each payload with its original 16-byte header and 288-byte trailer.
     key = "track02-sector-framing.bin"
     framing = read(output / key, manifest["assets_sha256"][key])
     track = bytearray()
@@ -437,6 +469,7 @@ def load_track(output):
     return bytes(track)
 
 
+# Select a targeted export or run the full extraction from a CUE or CCD.
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--original", type=Path, help="원본 경로 (생략하면 img 아래에서 자동 검색)")

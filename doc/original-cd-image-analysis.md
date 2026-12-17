@@ -19,6 +19,8 @@
 | 원본 Track 02 RAW 데이터 구간 | `dd1b969cb95997630d7aecd9fd5e576b956cf00c072af4a9b0dd1635a0723fc5` |
 | 기준 단일 IMG 전체 | `90f4d6d4b654702de0782f1c2b307a809d1a09f67c05bd6002a1bc6ed2884d36` |
 
+[추출기](../tools/extract.py)가 저장하는 `export/valis-jp-original-track02-data.iso`의 SHA-256은 `94cd1a5a7f7bd54daf012ef8dcff3383cc06ef37644648c45ccb706a4ec83c3f`입니다. 이 파일에는 섹터 헤더와 검사 영역이 빠져 있습니다. 빌더가 원본 판별에 쓰는 해시는 위 표의 RAW 기준값입니다.
+
 ## 입력 파일 선택
 
 - 자동 검색은 `img` 안의 모든 CUE·CCD를 대상으로 합니다. 유효한 원본이 여러 세트이면 `--original`로 선택합니다.
@@ -41,7 +43,7 @@
 
 ## 주소 계산
 
-[추출기](../tools/extract.py)는 Mode 1 섹터 2,352바이트 중 오프셋 16~2063의 2,048바이트를 차례로 이어 붙입니다. 이렇게 만든 `export/valis-jp-original-track02-data.iso`에서 게임은 자체 로더의 섹터 번호로 프로그램을 찾습니다.
+[추출기](../tools/extract.py)는 Mode 1 섹터 2,352바이트 중 오프셋 16~2063의 2,048바이트를 차례로 이어 붙입니다. 이렇게 만든 `export/valis-jp-original-track02-data.iso`에서는 게임의 자체 로더가 사용하는 상대 섹터 번호로 프로그램 위치를 계산할 수 있습니다.
 
 Track 02 상대 섹터를 `s`, 섹터 안의 사용자 데이터 오프셋을 `b`라고 하면 다음과 같습니다.
 

@@ -26,6 +26,7 @@ def resolve_lines(track, cue_number, lines, positions_path=None, *, advances=Non
         raise ValueError("Unsupported subtitle position format")
     profile = config.get("tracks", {}).get(str(track), {})
     defaults = {**config.get("default", {}), **profile.get("default", {})}
+    # Apply timeline entries in file order before cue and line overrides.
     if start_ms is not None:
         for position in profile.get("timeline", ()):
             if start_ms >= position["start_ms"]:
@@ -37,6 +38,7 @@ def resolve_lines(track, cue_number, lines, positions_path=None, *, advances=Non
     result = []
     for index, text in enumerate(lines):
         override = overrides[index] if index < len(overrides) else {}
+        # Reserve two pixels for the outline when centering each line.
         width = 2 + (sum(advances[character] for character in text)
                      if advances is not None else len(text) * 12)
         x = override.get("x", cue.get("x", defaults.get("x")))
@@ -57,6 +59,7 @@ def resolve_lines(track, cue_number, lines, positions_path=None, *, advances=Non
     return result
 
 
+# Parse an SRT timestamp as integer milliseconds without rounding to a frame.
 def milliseconds(stamp):
     match = re.fullmatch(r"(\d\d):([0-5]\d):([0-5]\d),(\d{3})", stamp)
     if not match:
@@ -65,6 +68,7 @@ def milliseconds(stamp):
     return ((h * 60 + m) * 60 + s) * 1000 + ms
 
 
+# Read a fallback glyph from the verified System Card and align its twelve rows.
 def glyph(bios, character):
     # EX_GETFNT 12x12 glyphs occupy 18 packed bytes each.
     if character in " !?":
@@ -77,6 +81,7 @@ def glyph(bios, character):
             cell = trail - 0x7E
         else:
             cell = trail - (0x1F if trail < 0x7F else 0x20)
+        # Account for gaps omitted from the System Card's character rows.
         if row == 0x23:
             if cell >= 0x61:
                 cell -= 6
@@ -101,6 +106,7 @@ def glyph(bios, character):
                     for i in range(0, 36, 3))
 
 
+# Cache decoded masks by file contents so HEX edits invalidate the previous table.
 @lru_cache(maxsize=1)
 def _font_table(raw):
     table = {}
@@ -121,6 +127,7 @@ def font_table():
     return _font_table(FONT_HEX.read_bytes())
 
 
+# Require an 11-by-11 HEX mask for every requested precomposed Hangul syllable.
 def complete_hangul(characters):
     wanted = {c for c in characters if "가" <= c <= "힣"}
     font = font_table()
@@ -133,11 +140,13 @@ def complete_hangul(characters):
     return result
 
 
+# Add tracking to printable glyphs while preserving the configured space width.
 def add_letter_spacing(advances, spacing=KOREAN_LETTER_SPACING):
     return {char: width + (spacing if char != " " else 0)
             for char, width in advances.items()}
 
 
+# Use narrower spaces when the character set contains Hangul.
 def letter_advances(characters):
     korean = any(0xAC00 <= ord(char) <= 0xD7A3 for char in characters)
     return {char: (11 if 0xAC00 <= ord(char) <= 0xD7A3
@@ -155,8 +164,9 @@ def system_card():
     return bios, SYSTEM_CARD_SHA256
 
 
+# Prefer fullwidth HEX forms and consult the optional BIOS only on a lookup miss.
 def caption_bitmap(char, table):
-    # Subtitles historically use fullwidth forms, including ! and ?.
+    # Map printable ASCII to its fullwidth code point before trying the literal key.
     key = chr(ord(char) + 0xFEE0) if "!" <= char <= "~" else char
     source = table.get(key, table.get(char))
     if source is None and SYSTEM_CARD_PATH is not None:
@@ -168,12 +178,14 @@ def caption_bitmap(char, table):
                     for i in range(0, len(source), 2)).ljust(24, bytes(1))
 
 
+# Resolve all glyphs and their unspaced advances for one character set.
 def glyphs(characters):
     table = font_table()
     bitmaps = {char: caption_bitmap(char, table) for char in sorted(characters)}
     return bitmaps, letter_advances(characters)
 
 
+# Rasterize a line into 16-pixel sprite cells with separate coverage and ink masks.
 def render_sprite_caption(text, glyphs, advances=None):
     width = 2
     ink = set()
@@ -182,6 +194,7 @@ def render_sprite_caption(text, glyphs, advances=None):
             ink.update((width - 1 + x, y + 2) for x in range(12)
                        if row & (0x8000 >> x))
         width += advances[character] if advances is not None else 12
+    # Expand the full line before slicing it so outlines cross cell boundaries.
     outline = {(x + dx, y + dy) for x, y in ink
                for dx in (-1, 0, 1) for dy in (-1, 0, 1)} - ink
     tiles = []
@@ -196,6 +209,7 @@ def render_sprite_caption(text, glyphs, advances=None):
     return width, tiles
 
 
+# Align Hangul and padded symbol rows to the same left edge for sprite rendering.
 def glyph_rows(characters):
     table = font_table()
     hangul = complete_hangul(characters)

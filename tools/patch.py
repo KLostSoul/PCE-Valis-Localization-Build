@@ -38,6 +38,7 @@ PAYLOAD_START, PAYLOAD_END = 16, 2064
 CHUNK_SIZE = RAW_SIZE * 1024
 
 
+# Reject a truncated or mismatched full-disc image before publication.
 def check_image(path, expected):
     if path.stat().st_size != SIZE:
         raise ValueError(f"Unexpected image size: {path}")
@@ -46,6 +47,7 @@ def check_image(path, expected):
             raise ValueError(f"Image SHA-256 mismatch: {path}")
 
 
+# Check the generated media name and track sequence, then return the layout lines.
 def cue_layout(path):
     lines = path.read_text(encoding="utf-8-sig").splitlines()
     media = re.fullmatch(r'FILE "([^"/\\]+)" BINARY', lines[0])
@@ -57,10 +59,12 @@ def cue_layout(path):
     return lines[1:]
 
 
+# Format an absolute sector number as a CUE index at 75 sectors per second.
 def index_line(index, sector):
     return f"    INDEX {index:02d} {sector//4500:02d}:{sector//75%60:02d}:{sector%75:02d}"
 
 
+# Normalize single-file and split CUE sheets to a single disc timeline.
 def read_cue(path):
     media, layout = [], []
     base = total = 0
@@ -73,6 +77,7 @@ def read_cue(path):
             count, remainder = divmod(name.stat().st_size, RAW_SIZE)
             if remainder or not count or name in media:
                 raise ValueError(f"Invalid CUE media: {name}")
+            # Carry preceding file lengths into every file-relative INDEX time.
             media.append(name)
             base, total = total, total + count
         elif media and (match := re.fullmatch(r"TRACK (\d{2}) (AUDIO|MODE1/2352)", line)):
@@ -87,6 +92,7 @@ def read_cue(path):
     return media, layout
 
 
+# Recover track starts and pregaps from a single-session CloneCD image.
 def read_ccd(path):
     ccd = ConfigParser()
     with path.open(encoding="utf-8-sig") as stream:
@@ -108,6 +114,7 @@ def read_ccd(path):
         if not 0 <= start < sectors:
             raise ValueError(f"CCD track {track:02d} starts outside IMG")
 
+        # Check the Q subchannel's position record for this track and index.
         def matches_index(sector, index):
             offset = sector*96 + 12
             # The control nibble can change inside the pregap.
@@ -117,6 +124,7 @@ def read_ccd(path):
             raise ValueError(f"CCD and SUB disagree on Track {track:02d} INDEX 01")
         mode = "MODE1/2352" if control & 4 else "AUDIO"
         layout.append(f"  TRACK {track:02d} {mode}")
+        # Walk back through INDEX 00, allowing catalog and recording codes within the gap.
         gap = start
         if start > 0 and matches_index(start - 1, 0):
             gap -= 1
@@ -132,6 +140,7 @@ def read_ccd(path):
     return [image], layout
 
 
+# Resolve the descriptor and require the release disc geometry before reading data.
 def original_disc(original):
     original = original.resolve()
     kind = original.suffix.lower()
@@ -149,6 +158,7 @@ def original_disc(original):
             raise ValueError("Use the CUE or CCD path for this disc")
     else:
         raise ValueError("Expected an IMG, BIN, CUE or CCD")
+    # Check layout independently of audio contents. Track 02 is authenticated separately.
     sizes = [path.stat().st_size for path in media]
     if sum(sizes) != SIZE or any(size % RAW_SIZE for size in sizes):
         raise ValueError("Unexpected disc size or incomplete sectors")
@@ -167,11 +177,13 @@ def mode1_checks(sector):
     struct.pack_into("<I", sector, 2064, checksum)
     sector[2068:2076] = bytes(8)
 
+    # Multiply a byte by two in the field used for CD error correction.
     def double(byte):
         return (byte << 1) ^ (0x11D if byte & 0x80 else 0)
 
     inverse = {byte ^ double(byte): byte for byte in range(256)}
 
+    # Traverse the interleaved codewords and emit both parity bytes for each.
     def parity(major_count, minor_count, major_step, minor_step, end):
         source = sector[12:end]
         result = bytearray(major_count * 2)
@@ -188,6 +200,7 @@ def mode1_checks(sector):
             result[major + major_count] = first ^ second
         return result
 
+    # Compute P first because Q also covers the newly written P bytes.
     sector[2076:2248] = parity(86, 24, 2, 86, 2076)
     sector[2248:2352] = parity(52, 43, 86, 88, 2248)
 
@@ -196,6 +209,7 @@ def make_delta(media, image, expected):
     """Encode against the entire raw disc, then reconstruct and verify the BIN."""
     work = image.parent
     source = media[0][0]
+    # Recreate the original byte stream in CUE order for the xdelta source.
     if len(media) > 1:
         source = work / "original.bin"
         with source.open("xb") as merged:
@@ -227,6 +241,7 @@ def publish_release(stage, output, expected):
                 check_image(pending / name, expected)
             elif (pending / name).read_bytes() != (stage / name).read_bytes():
                 raise ValueError(f"Publication copy differs: {name}")
+        # Keep all previous outputs until every replacement has been installed.
         saved, installed = [], []
         try:
             for name in names:
@@ -265,6 +280,7 @@ def find_original(directory=IMAGE_DIR):
             continue
         try:
             media, _ = original_disc(path)
+            # Count descriptors that resolve to the same ordered files only once.
             key = tuple(part.resolve() for part, _ in media)
             if key in matches:
                 continue
@@ -284,11 +300,13 @@ def find_original(directory=IMAGE_DIR):
     return selected
 
 
+# Return the authenticated raw data track for the supplied disc descriptor.
 def extract_track02(original):
     media, _ = original_disc(original)
     return _read_track02(media)
 
 
+# Locate Track 02 across file boundaries and require it to fit in one file.
 def _read_track02(media):
     size = (DATA_END - DATA_START) * RAW_SIZE
     offset = DATA_START * RAW_SIZE
@@ -303,6 +321,7 @@ def _read_track02(media):
         offset -= length
     if len(track) != size:
         raise EOFError("The original Track 02 ended early")
+    # Verify sector framing before accepting the hash of the complete raw track.
     for offset in range(0, size, RAW_SIZE):
         if track[offset:offset + 12] != b"\0" + b"\xff" * 10 + b"\0" or track[offset + 15] != 1:
             raise ValueError(f"Invalid Mode 1 sector {DATA_START + offset // RAW_SIZE}")
@@ -315,6 +334,7 @@ def assemble_sections(source):
     """Use the linker's section table so gaps always retain the Japanese bytes."""
     modules = {0: 0, **EVENT_SECTORS, **{100+i: s for i, s in enumerate(STAGE_MODULES)},
                **{n: s for n, (s, _) in BOSS_SECTORS.items()}}
+    # Enable the Track 25 vertical position writer only when the layout requires it.
     positions = json.loads((source / "subtitle-positions.json").read_text(encoding="utf-8"))
     profile = positions.get("tracks", {}).get("25", {})
     defaults = {**positions.get("default", {}), **profile.get("default", {})}
@@ -333,6 +353,7 @@ def assemble_sections(source):
         subprocess.run([TOOLS / "wla_dx_v10.7" / "wlalink.exe", "-S", "link", "valis.bin"], cwd=work, check=True)
         data = (work / "valis.bin").read_bytes()
         symbols = (work / "valis.sym").read_text(encoding="utf-8")
+    # Decode module, payload offset and byte count from each linked section name.
     result = []
     for row in symbols.split("[sections]", 1)[1].splitlines():
         if row.startswith("["):
@@ -361,6 +382,7 @@ def assemble_template(track, source=SOURCE):
     patched = bytearray(track)
     changed = set()
     previous_end = 0
+    # Check payload ranges before splitting sections across raw sector boundaries.
     for pos, block in assemble_sections(source):
         if pos < previous_end or pos + len(block) > len(track)//RAW_SIZE*2048:
             raise ValueError(f"Invalid or overlapping patch at {pos:#x}")
@@ -373,6 +395,7 @@ def assemble_template(track, source=SOURCE):
             changed.add(sector)
             pos += len(chunk)
             block = block[len(chunk):]
+    # Recompute parity once per touched sector, even when sections share it.
     for index in sorted(changed):
         start = index*RAW_SIZE
         sector = patched[start:start+RAW_SIZE]
@@ -383,6 +406,7 @@ def assemble_template(track, source=SOURCE):
     return patched
 
 
+# Populate the linked template using the supplied editor or the default asset set.
 def patch_track02(track, source=SOURCE, edit=None):
     patched = assemble_template(track, source)
     if edit is None:
@@ -394,6 +418,7 @@ def patch_track02(track, source=SOURCE, edit=None):
     return patched
 
 
+# Stream the original media in order, substituting only the verified Track 02 span.
 def assemble_disc(media, track, output):
     if len(track) != (DATA_END - DATA_START) * RAW_SIZE:
         raise ValueError("Unexpected patched Track 02 size")
@@ -406,6 +431,7 @@ def assemble_disc(media, track, output):
             with path.open("rb") as source:
                 remaining = length
                 while remaining:
+                    # Recheck the source bytes in case the disc changed after extraction.
                     if disc_offset == start:
                         if len(track) > remaining:
                             raise ValueError("Track 02 must be contained in one media file")
@@ -429,6 +455,7 @@ def assemble_disc(media, track, output):
                     digest.update(block)
                     remaining -= len(block)
     result = digest.hexdigest()
+    # A different audio dump can share Track 02 but have a different full-disc digest.
     if original_digest.hexdigest() == ORIGINAL_SHA256 and sha256(track).hexdigest() == TRACK_SHA256:
         if result != RELEASE_SHA256:
             raise ValueError(f"v1.0.2 BIN SHA-256 mismatch: {result}")
@@ -436,11 +463,13 @@ def assemble_disc(media, track, output):
     return result
 
 
+# Stage the integrated image, cue sheet and verified delta before replacing outputs.
 def build(original, native_track, output=None, edit=None):
     output = OUTPUT if output is None else output.resolve()
     media, layout = original_disc(original)
     if output != OUTPUT and output.exists():
         raise FileExistsError(f"{output} already exists. Select a new directory with --output.")
+    # Protect source descriptors and media even when an output path resolves through a link.
     inputs = {original.resolve(), *(path.resolve() for path, _ in media)}
     if original.suffix.lower() in (".img", ".bin"):
         inputs.add(original.with_suffix(".cue").resolve())
