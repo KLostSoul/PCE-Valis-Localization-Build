@@ -6,7 +6,7 @@ PC 엔진 CD-ROM²용 **몽환전사 바리스** 일본어 원본에서 한글�
 
 **한글화** 로솔 · 자외선
 
-[v1.0.2](doc/korean-source-structure-map.md#좌우-경계의-표시-보정) 시작점으로 돌아올 때 왼쪽에, 오른쪽으로 이동할 때 오른쪽에 나타나던 세로줄 수정
+[v1.0.2](doc/korean-source-structure-map.md#좌우-경계의-표시-보정) 배경 CG 스크롤 버그 수정
 
 [v1.0.1](doc/korean-source-structure-map.md#보스방-자동-스크롤-종료) 내부 스테이지 8·11·13 무한 낙하 버그 수정
 
