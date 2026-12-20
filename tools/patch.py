@@ -9,7 +9,8 @@ import re
 from shutil import copyfileobj
 from tempfile import TemporaryDirectory
 import sys
-from uuid import uuid4
+from contextlib import contextmanager
+import os
 
 ROOT = Path(__file__).resolve().parents[1]
 NAME = "Valis-Korean-v1.0.2"
@@ -25,6 +26,8 @@ RELEASE_INPUT_SHA256 = "77ec2c36da4b1bb6a4fb1aa9cb9be189a01edb195bf0ba85878be717
 TRACK_SHA256 = "d4d87942569afe7ec834ae17aaa97b16414f23109d59bdcb6ef54ef4a70f1609"
 LAYOUT_SHA256 = "baa44c39dfa4ff161b4c21027358673cce552b75a99eaf9ef17035448bb0fade"
 RELEASE_SHA256 = "be5578abecaa1ab24dfe1c223d721e7904d04a79520a41699fe92da4f12b4377"
+# Sorted section names in the v1.0.2 assembly. Update deliberately when changing the layout.
+SECTION_NAMES_SHA256 = "67c51acb7b8fca0b61a7325f4a52e29d7d3049b825f62af523a21185aac7ed63"
 RAW_SIZE = 2352
 SIZE = 547199856
 DATA_START, DATA_END = 3590, 16544
@@ -70,7 +73,7 @@ def read_cue(path):
     base = total = 0
     for raw in path.read_text(encoding="utf-8-sig").splitlines():
         line = raw.strip()
-        if not line or line.startswith(("CATALOG ", "REM ")):
+        if not line or line.startswith(("CATALOG ", "REM ", "ISRC ")):
             continue
         if match := re.fullmatch(r'FILE "([^":/\\]+)" BINARY', line):
             name = path.parent / match[1]
@@ -225,49 +228,86 @@ def make_delta(media, image, expected):
     print("Verified XDELTA round trip")
 
 
+@contextmanager
+def publication_lock(output):
+    # Keep the lock file in place so concurrent processes always lock the same file.
+    with (output / ".valis-publish.lock").open("a+b") as lock:
+        lock.seek(0)
+        if os.name == "nt":
+            import msvcrt
+            msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        try:
+            yield
+        finally:
+            lock.seek(0)
+            if os.name == "nt":
+                msvcrt.locking(lock.fileno(), msvcrt.LK_UNLCK, 1)
+            else:
+                fcntl.flock(lock, fcntl.LOCK_UN)
+
+
+def recover_publication(output, pending, names):
+    """Restore the previous set after an interrupted replacement."""
+    if not pending.exists():
+        return
+    if pending.is_symlink() or not pending.is_dir():
+        raise ValueError(f"Unexpected publication directory: {pending}")
+    allowed = set(names) | {"old-" + n for n in names} | {"journal", "journal.tmp", "committed"}
+    if any(p.name not in allowed or p.is_symlink() or not p.is_file() for p in pending.iterdir()):
+        raise ValueError(f"Unexpected publication files: {pending}")
+    journal = pending / "journal"
+    if journal.exists() and not (pending / "committed").exists():
+        previous = json.loads(journal.read_text(encoding="utf-8"))
+        if set(previous) != set(names) or any(type(v) is not bool for v in previous.values()):
+            raise ValueError("Invalid publication journal")
+        for name in names:
+            backup, dest = pending / ("old-" + name), output / name
+            if backup.exists():
+                backup.replace(dest)
+            elif not previous[name] and not (pending / name).exists():
+                dest.unlink(missing_ok=True)
+    # Once recovery or commit is complete, cleanup must not trigger another rollback.
+    journal.unlink(missing_ok=True)
+    for path in pending.iterdir():
+        path.unlink()
+    pending.rmdir()
+
+
 def publish_release(stage, output, expected):
-    """Inherit destination permissions and roll back if a file is locked."""
+    """Copy with destination permissions, then replace the set with recovery."""
     output.mkdir(parents=True, exist_ok=True)
     names = [NAME + suffix for suffix in (".bin", ".xdelta", ".cue")]
-    # Windows gives TemporaryDirectory a private ACL. Stage under a normal
-    # directory so the resulting files inherit the output folder's access.
-    pending = output / f".publish-{uuid4().hex}"
-    pending.mkdir()
-    try:
-        for name in names:
-            with (stage / name).open("rb") as source, (pending / name).open("xb") as target:
-                copyfileobj(source, target, CHUNK_SIZE)
-            if name.endswith(".bin"):
-                check_image(pending / name, expected)
-            elif (pending / name).read_bytes() != (stage / name).read_bytes():
-                raise ValueError(f"Publication copy differs: {name}")
-        # Keep all previous outputs until every replacement has been installed.
-        saved, installed = [], []
+    pending = output / ".valis-publish"
+    with publication_lock(output):
+        recover_publication(output, pending, names)
+        pending.mkdir()
         try:
             for name in names:
-                dest = output / name
-                if dest.exists():
-                    if not dest.is_file() or dest.is_symlink():
-                        raise FileExistsError(dest)
-                    backup = output / (pending.name + "-" + name)
-                    dest.rename(backup)
-                    saved.append((dest, backup))
+                with (stage / name).open("rb") as source, (pending / name).open("xb") as target:
+                    copyfileobj(source, target, CHUNK_SIZE)
+                if name.endswith(".bin"):
+                    check_image(pending / name, expected)
+                elif (pending / name).read_bytes() != (stage / name).read_bytes():
+                    raise ValueError(f"Publication copy differs: {name}")
+            previous = {}
             for name in names:
                 dest = output / name
-                (pending / name).rename(dest)
-                installed.append(dest)
-        except BaseException:
-            for dest in reversed(installed):
-                dest.unlink()
-            for dest, backup in saved:
-                backup.rename(dest)
-            raise
-        for _, backup in saved:
-            backup.unlink()
-    finally:
-        for name in names:
-            (pending / name).unlink(missing_ok=True)
-        pending.rmdir()
+                if dest.is_symlink() or (dest.exists() and not dest.is_file()):
+                    raise FileExistsError(dest)
+                previous[name] = dest.exists()
+            (pending / "journal.tmp").write_text(json.dumps(previous), encoding="utf-8")
+            (pending / "journal.tmp").replace(pending / "journal")
+            for name in names:
+                if previous[name]:
+                    (output / name).rename(pending / ("old-" + name))
+            for name in names:
+                (pending / name).rename(output / name)
+            (pending / "committed").touch()
+        finally:
+            recover_publication(output, pending, names)
 
 
 def find_original(directory=IMAGE_DIR):
@@ -332,6 +372,12 @@ def _read_track02(media):
 
 def assemble_sections(source):
     """Use the linker's section table so gaps always retain the Japanese bytes."""
+    # A missing section otherwise silently leaves the original Japanese bytes in place.
+    section_pattern = r'(?im)^\s*\.section\s+"(M\d+_[0-9A-F]{6}_[0-9A-F]{4})"'
+    declared = [name for path in source.glob("*.inc")
+                for name in re.findall(section_pattern, path.read_text(encoding="utf-8-sig"))]
+    if sha256("\n".join(sorted(declared)).encode()).hexdigest() != SECTION_NAMES_SHA256:
+        raise ValueError("ASM section inventory differs from the verified layout")
     modules = {0: 0, **EVENT_SECTORS, **{100+i: s for i, s in enumerate(STAGE_MODULES)},
                **{n: s for n, (s, _) in BOSS_SECTORS.items()}}
     # Enable the Track 25 vertical position writer only when the layout requires it.
@@ -355,6 +401,7 @@ def assemble_sections(source):
         symbols = (work / "valis.sym").read_text(encoding="utf-8")
     # Decode module, payload offset and byte count from each linked section name.
     result = []
+    linked = []
     for row in symbols.split("[sections]", 1)[1].splitlines():
         if row.startswith("["):
             break
@@ -365,6 +412,7 @@ def assemble_sections(source):
         if not match:
             raise ValueError(f"Unknown patch section {name}")
         module, offset, length = match.groups()
+        linked.append(name)
         n, rel, length = int(module), int(offset, 16), int(length, 16)
         pos = int(start, 16)
         capacity = BOSS_SECTORS.get(n, (0, 128 if n else DATA_END-DATA_START))[1]*2048
@@ -372,8 +420,8 @@ def assemble_sections(source):
                 or int(org, 16) != rel % 8192 or pos+length > len(data)):
             raise ValueError(f"Section size or location mismatch: {row}")
         result.append((modules[n]*2048 + rel, data[pos:pos+length]))
-    if not result:
-        raise ValueError("No linked sections")
+    if sorted(linked) != sorted(declared):
+        raise ValueError("Linked ASM sections differ from the verified layout")
     return sorted(result)
 
 

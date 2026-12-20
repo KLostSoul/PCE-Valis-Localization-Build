@@ -196,8 +196,18 @@ def write_verified_export(path, data, expected=None):
         if path.read_bytes() != data:
             raise FileExistsError(f"Different export already exists: {path}")
     else:
-        with path.open("xb") as stream:
-            stream.write(data)
+        # Publish only a complete file, without overwriting a concurrent export.
+        from tempfile import NamedTemporaryFile
+        import os
+        temporary = None
+        try:
+            with NamedTemporaryFile(dir=path.parent, delete=False) as stream:
+                temporary = Path(stream.name)
+                stream.write(data)
+            os.link(temporary, path)
+        finally:
+            if temporary is not None:
+                temporary.unlink(missing_ok=True)
     print(f"Verified original data: {path}")
     return digest
 
@@ -267,8 +277,7 @@ def write_screen_png(path, screen):
     else:
         png = BytesIO()
         screen.save(png, format="PNG")
-        with path.open("xb") as stream:
-            stream.write(png.getvalue())
+        write_verified_export(path, png.getvalue())
     print(f"Verified original screen PNG: {path}")
     return sha256(path.read_bytes()).hexdigest()
 
